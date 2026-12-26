@@ -4,6 +4,14 @@
 
 It is free and open source, and has two parts that work together: a small Windows app that shows the list, and a Chrome extension that tells the app which tabs are playing. You need both, and both are in the same download. See [Install](#install).
 
+![The ChromeMedia window with four tabs: two playing, one paused and one muted](images/window.png)
+
+*The full window. The pictures on this page show made-up tabs.*
+
+![The ChromeMedia strip with one playing tab, one muted tab and the title of the song](images/strip.png)
+
+*Collapsed to a strip at the top of the screen.*
+
 ## What it does
 
 - Lists every tab that is playing, with its title and site. For YouTube and YouTube Music it also shows the channel or artist.
