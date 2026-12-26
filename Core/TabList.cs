@@ -1,0 +1,109 @@
+// What the app knows about the tabs, and which of them belong in the list. No Windows calls and no connection to the UI.
+using System.Text.Json;
+
+namespace ChromeMedia.Core;
+
+public enum TabState { Playing, Muted, Quiet }
+
+// One tab as the extension reported it. QuietSinceUtc is empty while the tab plays.
+// Stays is true if it played long enough to be more than a short sound, so that it is kept while it is paused.
+// Channel and Player are only known for YouTube. Player is "playing", "paused" or "muted" (in the page's own player).
+public sealed record TabReport(int Id, string Title, string Channel, string Site, string Player, bool Muted, bool Incognito,
+    DateTime SinceUtc, DateTime? QuietSinceUtc, bool Stays);
+
+// Everything reported by one Chrome profile. The number tells the profiles apart; Chrome doesn't give their names.
+public sealed record ProfileReport(int Number, IReadOnlyList<TabReport> Tabs);
+
+// One tab as it is shown.
+public sealed record PlayingTab(int Profile, TabReport Tab, TabState State)
+{
+    // Tab numbers are only unique within a profile.
+    public string Key => $"{Profile}/{Tab.Id}";
+    // What the tab is doing, in words. Chrome only reports silence; for YouTube the reason is known too.
+    public string StatusText => State != TabState.Quiet ? State.ToString() : Tab.Player switch
+    {
+        "paused" => "Paused",
+        "muted" => "Muted in player",
+        _ => "Quiet",
+    };
+
+    // The parts in the order chosen by the user: title, channel, site. Unknown parts are left out.
+    public string FullName => string.Join("  ·  ", new[] { Title, Tab.Channel, Tab.Site }.Where(part => part != "").Distinct());
+    public string Title => Tab.Title != "" ? Tab.Title : Tab.Site != "" ? Tab.Site : "Untitled tab";
+}
+
+// The list at one moment. NextChangeUtc is when a short sound has to disappear, if there is one.
+public sealed record Snapshot(IReadOnlyList<PlayingTab> Tabs, int Profiles, DateTime? NextChangeUtc)
+{
+    public static readonly Snapshot Empty = new([], 0, null);
+
+    // How many tabs are playing, muted or quiet.
+    public int Count(TabState state) => Tabs.Count(t => t.State == state);
+
+    // True if there are tabs and all of them are muted. Then the "mute all" button brings the sound back instead.
+    public bool AllMuted => Tabs.Count > 0 && Tabs.All(t => t.Tab.Muted);
+
+    // The tabs that the "mute all" button acts on: those not muted yet, or, if all are muted, those it muted before
+    // ("mutedByButton"). So a tab that the user muted separately stays muted, unless there is nothing else to unmute.
+    public IReadOnlyList<PlayingTab> ForMuteAll(IReadOnlySet<string> mutedByButton)
+    {
+        if (!AllMuted) return Tabs.Where(t => !t.Tab.Muted).ToList();
+        var before = Tabs.Where(t => mutedByButton.Contains(t.Key)).ToList();
+        return before.Count > 0 ? before : Tabs;
+    }
+
+    // Combines all profiles in one list. A tab keeps its place while it plays, because the order is that of starting.
+    // Paused and muted tabs stay until they are closed. Only tabs that made a short sound leave after the chosen time.
+    public static Snapshot Make(IReadOnlyList<ProfileReport> profiles, DateTime nowUtc, TimeSpan keepShort)
+    {
+        var tabs = new List<PlayingTab>();
+        DateTime? next = null;
+        foreach (var profile in profiles)
+            foreach (var tab in profile.Tabs)
+            {
+                if (tab is { QuietSinceUtc: { } quiet, Stays: false, Muted: false })
+                {
+                    var leaves = quiet + keepShort;
+                    if (leaves <= nowUtc) continue;
+                    if (next == null || leaves < next) next = leaves;
+                }
+                // A muted tab is shown as muted, whether it is also paused or not.
+                tabs.Add(new(profile.Number, tab, tab.Muted ? TabState.Muted : tab.QuietSinceUtc != null ? TabState.Quiet : TabState.Playing));
+            }
+        tabs.Sort((a, b) => (a.Tab.SinceUtc, a.Profile, a.Tab.Id).CompareTo((b.Tab.SinceUtc, b.Profile, b.Tab.Id)));
+        return new(tabs, profiles.Count, next);
+    }
+}
+
+// Translates between the messages and the records above.
+internal static class Messages
+{
+    private static readonly JsonSerializerOptions Format = new(JsonSerializerDefaults.Web);
+
+    // The message as the extension writes it. Times are milliseconds since 1970.
+    private sealed record TabsMessage(string? Type, List<TabMessage?>? Tabs);
+    private sealed record TabMessage(int Id, string? Title, string? Channel, string? Site, string? Player, bool Muted, bool Incognito, double Since, double? QuietSince, bool Stays);
+    private sealed record Request(string Do, int Tab);
+
+    // Reads a list of tabs. Returns nothing for any other message, for example from a newer extension.
+    public static List<TabReport>? ReadTabs(byte[] message)
+    {
+        try
+        {
+            var read = JsonSerializer.Deserialize<TabsMessage>(message, Format);
+            if (read is not { Type: "tabs", Tabs: { } tabs }) return null;
+            return tabs.OfType<TabMessage>().Select(t => new TabReport(t.Id, OneLine(t.Title), OneLine(t.Channel), OneLine(t.Site), t.Player ?? "",
+                t.Muted, t.Incognito, Time(t.Since), t.QuietSince is { } q ? Time(q) : null, t.Stays)).ToList();
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentOutOfRangeException) { return null; }
+    }
+
+    // Writes a request to the extension: "show", "mute" or "unmute" a tab.
+    public static byte[] Write(string what, int tab) => JsonSerializer.SerializeToUtf8Bytes(new Request(what, tab), Format);
+
+    // Turns the browser's way of writing a time into .NET's.
+    private static DateTime Time(double milliseconds) => DateTime.UnixEpoch.AddMilliseconds(milliseconds);
+
+    // A title can contain line breaks, but a row has room for one line only.
+    private static string OneLine(string? text) => (text ?? "").ReplaceLineEndings(" ").Trim();
+}

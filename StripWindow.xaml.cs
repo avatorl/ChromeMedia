@@ -1,0 +1,166 @@
+// The narrow strip shown when the window is collapsed. Click it to expand; drag it to move it along the top edge of any
+// monitor. It shows how many tabs are playing, and the title if there is only one.
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Shapes;
+using ChromeMedia.Core;
+
+namespace ChromeMedia;
+
+public partial class StripWindow : Window
+{
+    private Snapshot _snapshot = Snapshot.Empty;
+    private bool _dragging;
+
+    // Knows where the strip of the other app is, so that they don't cover each other.
+    public StripBand? Band { get; set; }
+
+    // Everything visible at the last drawing, to notice whether anything changed.
+    private object? _shown;
+    private long _appearedAt;
+
+    // Prepares the strip and gives it the glass look as soon as Windows has created it.
+    public StripWindow()
+    {
+        InitializeComponent();
+        SourceInitialized += (_, _) =>
+        {
+            var source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)!;
+            source.AddHook(Theme.KeepGlass);
+            source.AddHook(FollowSize);
+            Theme.ApplyGlass(this);
+        };
+    }
+
+    // The running app, which does the work behind the clicks.
+    private static App App => (App)Application.Current;
+
+    // Alt+F4 would close the strip for good, and a closed window can never be shown again. Exiting the app still works,
+    // because closing can't be refused then.
+    protected override void OnClosing(CancelEventArgs e) => e.Cancel = true;
+
+    // Shows the newest list, or keeps it for later while the strip is hidden.
+    public void Show(Snapshot snapshot)
+    {
+        _snapshot = snapshot;
+        if (IsVisible) Refresh();
+    }
+
+    // Updates the counts and the text.
+    public void Refresh()
+    {
+        int playing = _snapshot.Count(TabState.Playing), muted = _snapshot.Count(TabState.Muted);
+        // Mention what matters most: a message, then playing tabs, then muted ones.
+        // A title is only shown if it is the only one of its kind; naming one of several would be arbitrary.
+        var mention = playing > 0 ? _snapshot.Tabs.Where(t => t.State == TabState.Playing).ToList()
+            : _snapshot.Tabs.Where(t => t.State == TabState.Muted).ToList();
+        string text = App.Message
+            ?? (mention.Count == 1 ? mention[0].FullName
+            : playing > 1 ? $"{playing} tabs are playing"
+            : muted > 1 ? $"{muted} tabs are muted"
+            : _snapshot.Profiles == 0 ? "Not connected to Chrome" : "Nothing is playing");
+        // Pointing at the text shows it in full, or all titles if it only says how many there are.
+        string tip = App.Message == null && mention.Count > 1 ? string.Join("\n", mention.Select(t => t.FullName)) : text;
+
+        var now = (playing, muted, _snapshot.Tabs.Count, text, tip, Theme.IsDark);
+        if (now.Equals(_shown)) return;
+        _shown = now;
+
+        Fill(Playing, PlayingDot, PlayingCount, Tone.Playing, playing);
+        Fill(Muted, MutedDot, MutedCount, Tone.Muted, muted);
+        App.ShowMuteAll(MuteAll, _snapshot);
+        Divider.Visibility = ShowIf(playing + muted > 0);
+        Now.Text = text;
+        Now.ToolTip = tip;
+        AutomationProperties.SetName(this, $"{playing} tabs playing, {muted} muted. {text}");
+    }
+
+    // Shows one triangle with its count, or neither if the count is zero.
+    private static void Fill(UIElement item, Shape dot, TextBlock number, Tone tone, int count)
+    {
+        item.Visibility = ShowIf(count > 0);
+        dot.Fill = Theme.Dot(tone);
+        number.Text = count.ToString();
+    }
+
+    // Something hidden takes up no room.
+    private static Visibility ShowIf(bool condition) => condition ? Visibility.Visible : Visibility.Collapsed;
+
+    // The strip can appear right under the mouse. After a double click on the window's title bar, the second click would
+    // land on it and undo the first, so clicks are ignored for half a second.
+    private bool JustAppeared => Environment.TickCount64 - _appearedAt < 500;
+
+    // The loudspeaker at the right end.
+    private void MuteAllClicked(object sender, RoutedEventArgs e)
+    {
+        if (!JustAppeared) App.ToggleMuteAll();
+    }
+
+    // Appears where the user left it. The very first time, that is the top centre of the monitor the main window is on.
+    public void ShowOnMonitorOf(Window main)
+    {
+        _appearedAt = Environment.TickCount64;
+        Refresh();
+        var monitor = StripBand.AreaOf(main);
+        bool first = Settings.Current is not { StripLeft: not null, StripTop: not null };
+        // Go to the right monitor before appearing, because its scaling decides how wide the strip becomes.
+        if (first) Desktop.Move(this, monitor, keepSize: true);
+        else StayInPlace();
+        Show();
+        // The first time, Windows reserves room for a title bar the strip does not have. Asking again gives the right size.
+        SizeToContent = SizeToContent.Manual;
+        SizeToContent = SizeToContent.WidthAndHeight;
+        UpdateLayout();
+        if (first) RememberPlace(monitor.Left + (monitor.Width - Desktop.PlaceOf(this).Width) / 2, monitor.Top);
+        StayInPlace();
+    }
+
+    // Tells a click from a drag: a click leaves the strip where it was and expands it.
+    private void Pressed(object sender, MouseButtonEventArgs e)
+    {
+        if (JustAppeared) return;
+        var before = Desktop.PlaceOf(this);
+        _dragging = true;
+        try { DragMove(); } // returns when the mouse button is released
+        // After a very quick click the button is already up again. That is simply a click.
+        catch (InvalidOperationException) { }
+        finally { _dragging = false; }
+        var after = Desktop.PlaceOf(this);
+        if (Math.Abs(after.Left - before.Left) < 4 && Math.Abs(after.Top - before.Top) < 4) App.ShowWindow();
+        else
+        {
+            var monitor = StripBand.AreaOf(this);
+            RememberPlace(Math.Max(monitor.Left, Math.Min(after.Left, monitor.Right - after.Width)), monitor.Top);
+        }
+        StayInPlace();
+    }
+
+    // Notes the strip's place in the settings, so it returns there after a restart.
+    private static void RememberPlace(int left, int top) => (Settings.Current.StripLeft, Settings.Current.StripTop) = (left, top);
+
+    // The strip grows and shrinks with its content. Windows sends this message once the strip really has its new size. WPF's
+    // own "SizeChanged" comes too early: the old width would be used, and a growing strip would stick out of the screen.
+    private IntPtr FollowSize(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int resized = 0x0005;
+        // Moved right after this message, because Windows is still busy with the window.
+        if (message == resized) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Send, StayInPlace);
+        return IntPtr.Zero;
+    }
+
+    // Puts the strip where the user left it, against the top edge of that monitor. It moves aside only as far and as long
+    // as needed: when it is too wide for that place, or while the monitor is disconnected.
+    public void StayInPlace()
+    {
+        if (_dragging || Settings.Current is not { StripLeft: { } left, StripTop: { } top }) return;
+        var now = Desktop.PlaceOf(this);
+        var (x, y) = Placement.Strip(left, top, now.Width, [StripBand.AreaAt(left, top)], StripBand.GapAt(left, top));
+        // The saved place stays the goal, so the strip returns to it when the other one no longer needs the room.
+        if (Band != null) x = Band.MakeRoom(x, y, IsVisible ? now.Width : 0);
+        if ((now.Left, now.Top) != (x, y)) Desktop.Move(this, new(x, y, x, y), keepSize: true);
+    }
+}

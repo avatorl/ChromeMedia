@@ -1,0 +1,23 @@
+<!-- The relay: a tiny program without a window that Chrome starts, once per profile. It is separate from the app so that
+     it uses little memory, and so that Chrome doesn't keep the app's own file locked. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- "WinExe" means that no black console window ever appears. -->
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>1.0.0</Version>
+    <!-- Keeps folder names of the PC it was built on out of the program. -->
+    <PathMap>$([System.IO.Path]::GetDirectoryName($(MSBuildProjectDirectory)))=ChromeMedia</PathMap>
+    <DebugType>none</DebugType>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Core\Frames.cs" Link="Frames.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,13 @@
+<!-- A small console program that checks the logic with made-up tabs, and the real relay with a pretended Chrome. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Core\*.cs" LinkBase="Core" />
+    <ProjectReference Include="..\Relay\ChromeMediaRelay.csproj" />
+  </ItemGroup>
+</Project>

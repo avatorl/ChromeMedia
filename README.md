@@ -1,0 +1,135 @@
+# ChromeMedia
+
+**Which tab is making that noise?** ChromeMedia shows every Chrome tab that is playing sound, in all windows, and takes you there with one click.
+
+It is free and open source, and has two parts that work together: a small Windows app that shows the list, and a Chrome extension that tells the app which tabs are playing. You need both, and both are in the same download. See [Install](#install).
+
+## What it does
+
+- Lists every tab that is playing, with its title and site. For YouTube and YouTube Music it also shows the channel or artist.
+- Goes to a tab with one click, even if its window is minimised.
+- Mutes and unmutes a single tab, or all tabs at once.
+- Collapses to a thin strip at the top of the screen that shows how many tabs are playing. A music note at its left end marks it.
+- Opens from any program with `Ctrl+Alt+Page Up`, or from its triangle icon next to the clock.
+- Combines several Chrome profiles in one list.
+
+Paused and muted tabs stay in the list until you close them or go to another site. Only tabs that made a short sound (under 5 seconds), such as a message tone, leave by themselves after 10 seconds. You can change that time in the settings.
+
+## Install
+
+You need Windows 11 and Google Chrome (version 111 or newer). Nothing else has to be installed, and you don't need administrator rights.
+
+### 1. The app
+
+1. Download `ChromeMedia-<version>.zip` from the [latest release](../../releases/latest). It contains both the app and the Chrome extension.
+2. Right-click the ZIP file and choose **Properties**. If there is an **Unblock** box at the bottom, tick it and click **OK**. Windows marks every download this way, and the mark could get in the way later. Do this only for files from a page you trust.
+3. Right-click the ZIP file, choose **Extract All** and pick a folder where the app can stay, for example `Documents\Apps`. Keep the files together: the app needs all of them.
+4. Open the new `ChromeMedia` folder and start `ChromeMedia.exe`. This also tells Chrome where to find the app.
+
+If Windows shows "Windows protected your PC", that is because the app is not signed with a paid certificate. If you downloaded it from this page, click **More info**, then **Run anyway**.
+
+### 2. The Chrome extension
+
+The extension is not in the Chrome Web Store, so you load it from the folder you just extracted:
+
+1. In Chrome, type `chrome://extensions` in the address bar and press Enter.
+2. Switch on **Developer mode** (top right).
+3. Click **Load unpacked** (top left) and choose the `extension` folder inside the `ChromeMedia` folder. The **Show the extension folder** button in the app shows you where it is.
+
+Now play something in Chrome. The tab appears in the app within a few seconds.
+
+Repeat these three steps in each Chrome profile you want to include. For incognito windows, open the extension's **Details** and switch on **Allow in Incognito**.
+
+In the extension's **Details**, Chrome lists the permission to read your browsing history. That is Chrome's wording for seeing the titles and addresses of open tabs; [Privacy](#privacy) says what is done with them.
+
+### Update
+
+1. Right-click the triangle next to the clock and choose **Exit**. Close Chrome too, because it uses one of the files.
+2. Extract the new ZIP file over the old folder and replace the files. Your settings are kept.
+3. Start `ChromeMedia.exe` and Chrome. On `chrome://extensions`, click the round arrow on the ChromeMedia card to reload the extension.
+
+If you move the folder, start the app once from its new place, and load the extension again from there.
+
+### Remove
+
+Switch off **Start with Windows** in the app's settings, choose **Exit** next to the clock, remove the extension on `chrome://extensions`, and close Chrome. Then delete the `ChromeMedia` folder, and the folder `%APPDATA%\ChromeMedia` with the settings.
+
+### If the app says that it isn't connected
+
+- Check that the extension is there and switched on in the Chrome profile you are using.
+- Start `ChromeMedia.exe` once before you use the extension, then switch to another tab in Chrome to make it connect.
+- Check that `ChromeMediaRelay.exe` is still next to `ChromeMedia.exe`.
+
+## Use it
+
+| To do this | Click | Or press |
+|---|---|---|
+| Go to a tab | its row | `1` to `9`, `0` for the tenth |
+| Mute or unmute a tab | the loudspeaker | `M` for the selected row |
+| Mute all tabs, or unmute them again | the loudspeaker in the title bar or on the strip | |
+| Collapse to the strip | the title bar | `Esc` |
+| Open the full window | the strip | `Ctrl+Alt+Page Up` |
+| Move the window or strip | drag it | |
+| Change the settings | the gear | |
+| Change the text size | the gear | `Ctrl` with `+`, `-` or `0` |
+
+Muting all covers the tabs in the list at that moment, also the paused ones. Unmuting them again leaves tabs muted that you had muted separately before.
+
+A TV marks YouTube, a music note marks YouTube Music, and a globe marks any other site.
+
+Green means playing, orange means muted, and grey means that nothing can be heard. For YouTube, the app says whether the video is paused or muted in the player; for other sites it just says "Quiet".
+
+## Keep other windows below the strip
+
+Switch on **Keep space for the strip** in the settings. A band at the top of the strip's monitor is then reserved, so maximized and new windows start below the strip instead of behind it. The band stays while the full window is open, and goes when you close the window with `X` or exit the app.
+
+If you also use [Claude Session Monitor](https://github.com/avatorl/ClaudeSessionMonitor) with this setting on the same monitor, both strips share one band. With or without it, the two strips never cover each other: one moves aside while there isn't enough room. Windows that reopen at a remembered place, or that you drag there, can still end up behind the strip.
+
+## The icon next to the clock
+
+The triangle is green with the number of playing tabs, orange if all sounding tabs are muted, and grey if nothing plays. If you don't see it, look behind the `^` arrow; you can drag it from there to the taskbar.
+
+## Privacy
+
+Everything stays on your PC. The extension passes on only the title and site name of tabs that play sound, not full addresses. On YouTube and YouTube Music pages it also reads the channel or artist and whether the player is paused or muted. It can't read pages of any other site, and it changes nothing on them. Nothing is written to a file or log, and nothing is sent over the internet. The app opens this page in your browser if you click the version number in its settings.
+
+## Good to know
+
+- It works with Google Chrome on Windows 11.
+- Chrome doesn't tell extensions the names of profiles, so they are numbered in the order in which they connect.
+- If YouTube changes its pages, the channel name can go missing until the extension is updated. Everything else keeps working.
+- Chrome notices the start and end of a sound with a delay of a second or two.
+
+## Technical details
+
+```
+Chrome tabs -> extension -> relay (started by Chrome) -> named pipe -> app
+```
+
+- **Extension** (`extension/`): Manifest V3, with the permissions `tabs`, `nativeMessaging` and `scripting`, and access to `www.youtube.com` and `music.youtube.com`. `youtube.js` runs only in those pages. It reacts to Chrome's events and doesn't poll.
+- **Relay** (`Relay/`): a tiny program without a window. Chrome starts one per profile and ends it when it closes. While the app isn't running, the relay waits.
+- **App**: WPF on .NET 10, without NuGet packages. Only programs of the same Windows user can connect to it.
+
+The app writes to these places only:
+
+- `%APPDATA%\ChromeMedia`: its settings, and the small file that tells Chrome about the relay
+- `%TEMP%\.net`: a few helper files that .NET unpacks when the downloaded app starts for the first time
+- `HKCU\Software\Google\Chrome\NativeMessagingHosts\chromemedia.relay`: where Chrome finds that file
+- your Windows startup list, only if you change **Start with Windows**
+
+### Building it yourself
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). In the project folder, run:
+
+```
+dotnet build -c Release
+dotnet run -c Release --project Tests
+```
+
+Exit the app before building. Chrome keeps the relay file in use while it is connected, so if you change the relay, also switch off the extension while you build.
+
+These builds use the .NET that is installed on your PC. To make the ZIP file of a release, which has .NET built in, run `make-release.ps1` with PowerShell 7. It puts the file in the `publish` folder.
+
+## Licence
+
+[MIT](LICENSE). This is an independent project, not made or endorsed by Google. It is shared as it is, without support.

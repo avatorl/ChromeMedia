@@ -1,0 +1,55 @@
+<!-- The collapsed view: a narrow glass strip at the top of the screen with the number of playing tabs. -->
+<Window x:Class="ChromeMedia.StripWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ChromeMedia strip" WindowStyle="None" ResizeMode="NoResize" SizeToContent="WidthAndHeight"
+        Topmost="True" ShowInTaskbar="False" ShowActivated="False" Background="Transparent" Cursor="Hand"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="{DynamicResource SizeBody}" Foreground="{DynamicResource Text}"
+        MouseLeftButtonDown="Pressed">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="0" GlassFrameThickness="-1" CornerRadius="0" />
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <!-- The status triangle, the same shape as the tray icon. -->
+        <Style TargetType="Polygon">
+            <Setter Property="Points" Value="0,0 0,13 12,6.5" /><Setter Property="VerticalAlignment" Value="Center" /><Setter Property="Margin" Value="0,0,6,0" />
+        </Style>
+        <Style x:Key="Count" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" /><Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="Item" TargetType="StackPanel">
+            <Setter Property="Orientation" Value="Horizontal" /><Setter Property="Margin" Value="0,0,16,0" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+    </Window.Resources>
+    <Grid Background="{DynamicResource Tint}" Height="{DynamicResource StripHeight}">
+        <Border Background="{DynamicResource Gloss}" IsHitTestVisible="False" />
+        <StackPanel Orientation="Horizontal" Margin="14,0,0,0">
+            <!-- A music note tells this strip from the one of the user's other app. It has no colour, because colour means status. -->
+            <TextBlock Text="&#xEC4F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="{DynamicResource SizeTitle}" VerticalAlignment="Center" ToolTip="ChromeMedia" />
+            <Border Width="1" Background="{DynamicResource Line}" Margin="12,7,12,7" />
+            <StackPanel x:Name="Playing" Style="{StaticResource Item}" ToolTip="Tabs playing sound">
+                <Polygon x:Name="PlayingDot" /><TextBlock x:Name="PlayingCount" Style="{StaticResource Count}" />
+            </StackPanel>
+            <StackPanel x:Name="Muted" Style="{StaticResource Item}" ToolTip="Muted tabs">
+                <Polygon x:Name="MutedDot" /><TextBlock x:Name="MutedCount" Style="{StaticResource Count}" />
+            </StackPanel>
+            <Border x:Name="Divider" Width="1" Background="{DynamicResource Line}" Margin="0,7,12,7" />
+            <TextBlock x:Name="Now" Width="{DynamicResource StripTextWidth}" FontSize="{DynamicResource SizeSmall}" Foreground="{DynamicResource Muted}"
+                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,14,0" />
+            <!-- Mutes all tabs. Hidden while the list is empty. -->
+            <Button x:Name="MuteAll" Visibility="Collapsed" Click="MuteAllClicked" Focusable="False" Margin="0,3,8,3">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Back" Background="Transparent" CornerRadius="5" Padding="7,0">
+                            <TextBlock Text="{TemplateBinding Content}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="{DynamicResource SizeSmall}" Foreground="{DynamicResource Text}" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Hover}" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+            </Button>
+        </StackPanel>
+    </Grid>
+</Window>
