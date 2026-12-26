@@ -204,7 +204,7 @@
                         <DataTemplate>
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" /><ColumnDefinition Width="22" /><ColumnDefinition Width="Auto" /><ColumnDefinition /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" /><ColumnDefinition Width="22" /><ColumnDefinition Width="Auto" /><ColumnDefinition /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                                 <Border Grid.RowSpan="2" Visibility="{Binding NumberVisibility}" Background="{DynamicResource Badge}" CornerRadius="5"
@@ -212,14 +212,40 @@
                                     <TextBlock Text="{Binding Number}" FontWeight="SemiBold" TextAlignment="Center" />
                                 </Border>
                                 <Polygon Grid.RowSpan="2" Grid.Column="1" Points="0,0 0,13 12,6.5" Fill="{Binding Dot}" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                                <!-- What kind of site it is. Like the number and the triangle, it stands in the middle of the two lines of text. -->
-                                <TextBlock Grid.RowSpan="2" Grid.Column="2" Text="{Binding SiteIcon}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="{DynamicResource SizeTitle}"
-                                           Foreground="{DynamicResource Muted}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                <!-- The cover picture of a YouTube tab, otherwise an icon for the kind of site. All rows have the same place for it, so the titles line up. -->
+                                <Border Grid.RowSpan="2" Grid.Column="2" Width="{DynamicResource PictureWidth}" Height="{DynamicResource PictureHeight}" CornerRadius="4"
+                                        Background="{DynamicResource Badge}" Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <Grid>
+                                        <TextBlock Text="{Binding SiteIcon}" Visibility="{Binding IconVisibility}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="{DynamicResource SizeTitle}"
+                                                   Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <Border CornerRadius="4" Background="{Binding Picture}" />
+                                    </Grid>
+                                </Border>
                                 <TextBlock Grid.Column="3" Text="{Binding Title}" FontSize="{DynamicResource SizeTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Grid.Row="1" Grid.Column="3" Text="{Binding Detail}" Foreground="{DynamicResource Muted}" FontSize="{DynamicResource SizeSmall}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.RowSpan="2" Grid.Column="4" Text="{Binding Status}" Foreground="{Binding Ink}" FontSize="{DynamicResource SizeSmall}" FontWeight="SemiBold" Margin="14,0,6,0" VerticalAlignment="Center" />
+                                <!-- The volume of a YouTube player. Shown only while the mouse is on the row; then a long title gets shorter and nothing else moves.
+                                     Not focusable, for the same reason as the button below. -->
+                                <Slider Grid.RowSpan="2" Grid.Column="4" Width="110" Margin="14,0,0,0" VerticalAlignment="Center" Focusable="False"
+                                        Maximum="100" LargeChange="10" TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" Value="{Binding Volume}"
+                                        ToolTip="{Binding VolumeTip}" AutomationProperties.Name="Volume" MouseLeftButtonUp="VolumeReleased">
+                                    <Slider.Style>
+                                        <Style TargetType="Slider">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding HasVolume}" Value="True" />
+                                                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Slider.Style>
+                                </Slider>
+                                <TextBlock Grid.RowSpan="2" Grid.Column="5" Text="{Binding Status}" Foreground="{Binding Ink}" FontSize="{DynamicResource SizeSmall}" FontWeight="SemiBold" Margin="14,0,6,0" VerticalAlignment="Center" />
                                 <!-- Focusable is off so that a click leaves the keyboard in the list, where M does the same. -->
-                                <Button Grid.RowSpan="2" Grid.Column="5" Style="{StaticResource BarButton}" Content="{Binding MuteIcon}" ToolTip="{Binding MuteTip}" AutomationProperties.Name="{Binding MuteTip}"
+                                <Button Grid.RowSpan="2" Grid.Column="6" Style="{StaticResource BarButton}" Content="{Binding MuteIcon}" ToolTip="{Binding MuteTip}" AutomationProperties.Name="{Binding MuteTip}"
                                         Focusable="False" VerticalAlignment="Center" Click="MuteClicked" />
                             </Grid>
                         </DataTemplate>

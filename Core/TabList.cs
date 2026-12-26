@@ -1,5 +1,6 @@
 // What the app knows about the tabs, and which of them belong in the list. No Windows calls and no connection to the UI.
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace ChromeMedia.Core;
 
@@ -7,9 +8,10 @@ public enum TabState { Playing, Muted, Quiet }
 
 // One tab as the extension reported it. QuietSinceUtc is empty while the tab plays.
 // Stays is true if it played long enough to be more than a short sound, so that it is kept while it is paused.
-// Channel and Player are only known for YouTube. Player is "playing", "paused" or "muted" (in the page's own player).
+// Channel, Player, Volume and Picture are only known for YouTube. Player is "playing", "paused" or "muted" (in the page's own
+// player), Volume is the position of its slider (0 to 100), and Picture is a small JPEG picture written as text (Base64).
 public sealed record TabReport(int Id, string Title, string Channel, string Site, string Player, bool Muted, bool Incognito,
-    DateTime SinceUtc, DateTime? QuietSinceUtc, bool Stays);
+    DateTime SinceUtc, DateTime? QuietSinceUtc, bool Stays, int? Volume = null, string Picture = "");
 
 // Everything reported by one Chrome profile. The number tells the profiles apart; Chrome doesn't give their names.
 public sealed record ProfileReport(int Number, IReadOnlyList<TabReport> Tabs);
@@ -19,8 +21,9 @@ public sealed record PlayingTab(int Profile, TabReport Tab, TabState State)
 {
     // Tab numbers are only unique within a profile.
     public string Key => $"{Profile}/{Tab.Id}";
-    // What the tab is doing, in words. Chrome only reports silence; for YouTube the reason is known too.
-    public string StatusText => State != TabState.Quiet ? State.ToString() : Tab.Player switch
+    // What the tab is doing, in words. "Muted site" is Chrome's own name for a muted tab, which tells it from a video that is
+    // muted in its player. Chrome only reports silence; for YouTube the reason is known too.
+    public string StatusText => State == TabState.Playing ? "Playing" : State == TabState.Muted ? "Muted site" : Tab.Player switch
     {
         "paused" => "Paused",
         "muted" => "Muted in player",
@@ -82,8 +85,10 @@ internal static class Messages
 
     // The message as the extension writes it. Times are milliseconds since 1970.
     private sealed record TabsMessage(string? Type, List<TabMessage?>? Tabs);
-    private sealed record TabMessage(int Id, string? Title, string? Channel, string? Site, string? Player, bool Muted, bool Incognito, double Since, double? QuietSince, bool Stays);
-    private sealed record Request(string Do, int Tab);
+    private sealed record TabMessage(int Id, string? Title, string? Channel, string? Site, string? Player, bool Muted, bool Incognito, double Since, double? QuietSince, bool Stays,
+        double? Volume, string? Picture);
+    // Value is only written for requests that need one.
+    private sealed record Request(string Do, int Tab, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Value);
 
     // Reads a list of tabs. Returns nothing for any other message, for example from a newer extension.
     public static List<TabReport>? ReadTabs(byte[] message)
@@ -93,13 +98,14 @@ internal static class Messages
             var read = JsonSerializer.Deserialize<TabsMessage>(message, Format);
             if (read is not { Type: "tabs", Tabs: { } tabs }) return null;
             return tabs.OfType<TabMessage>().Select(t => new TabReport(t.Id, OneLine(t.Title), OneLine(t.Channel), OneLine(t.Site), t.Player ?? "",
-                t.Muted, t.Incognito, Time(t.Since), t.QuietSince is { } q ? Time(q) : null, t.Stays)).ToList();
+                t.Muted, t.Incognito, Time(t.Since), t.QuietSince is { } q ? Time(q) : null, t.Stays,
+                t.Volume is { } v ? (int)Math.Clamp(v, 0, 100) : null, t.Picture ?? "")).ToList();
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentOutOfRangeException) { return null; }
     }
 
-    // Writes a request to the extension: "show", "mute" or "unmute" a tab.
-    public static byte[] Write(string what, int tab) => JsonSerializer.SerializeToUtf8Bytes(new Request(what, tab), Format);
+    // Writes a request to the extension: "show", "mute" or "unmute" a tab, or set its "volume" to a value from 0 to 100.
+    public static byte[] Write(string what, int tab, int? value = null) => JsonSerializer.SerializeToUtf8Bytes(new Request(what, tab, value), Format);
 
     // Turns the browser's way of writing a time into .NET's.
     private static DateTime Time(double milliseconds) => DateTime.UnixEpoch.AddMilliseconds(milliseconds);

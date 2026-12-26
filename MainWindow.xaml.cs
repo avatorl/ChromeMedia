@@ -180,6 +180,9 @@ public partial class MainWindow : Window
         if (sender is ListBoxItem { DataContext: Row row }) App.GoTo(row.Tab);
     }
 
+    // Releasing the mouse on the volume slider is not a click on the row, which would go to the tab.
+    private void VolumeReleased(object sender, MouseButtonEventArgs e) => e.Handled = true;
+
     private void MuteClicked(object sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: Row row }) App.ToggleMute(row.Tab);

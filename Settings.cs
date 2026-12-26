@@ -43,6 +43,7 @@ public sealed class Settings : INotifyPropertyChanged
     private int _keepQuietSeconds = 10;
     private bool _keepSpace, _alwaysOnTop, _collapseAfterSwitch;
     private int? _stripLeft, _stripTop;
+    private double? _stripWidth;
     private SavedPlace? _windowPlace;
 
     public ThemeChoice Theme { get => _theme; set => Set(ref _theme, value); }
@@ -79,6 +80,9 @@ public sealed class Settings : INotifyPropertyChanged
     // Where the user left the strip, in screen pixels; empty until it has been shown.
     public int? StripLeft { get => _stripLeft; set => Set(ref _stripLeft, value); }
     public int? StripTop { get => _stripTop; set => Set(ref _stripTop, value); }
+
+    // The width the user gave the strip, in WPF's units, which are pixels at 100% scaling; empty until they change it.
+    public double? StripWidth { get => _stripWidth; set => Set(ref _stripWidth, value); }
 
     // Where the full window was when it was last moved, collapsed or hidden; empty until then.
     public SavedPlace? WindowPlace { get => _windowPlace; set => Set(ref _windowPlace, value); }

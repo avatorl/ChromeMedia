@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- app.manifest contains the version too. Change both. -->
-    <Version>1.7.1</Version>
+    <Version>1.10.0</Version>
     <!-- The project's page on GitHub. The version number in the settings opens it. -->
     <RepositoryUrl>https://github.com/avatorl/ChromeMedia</RepositoryUrl>
     <!-- Keeps folder names of the PC it was built on out of the program. -->

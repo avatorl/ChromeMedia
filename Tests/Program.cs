@@ -51,12 +51,17 @@ var song = Messages.ReadTabs(Encoding.UTF8.GetBytes("""{"type":"tabs","tabs":[{"
 var named = List(100, 10, new ProfileReport(1, song)).Tabs;
 Check(named[0].FullName == "Song  ·  Band  ·  youtube.com" && named[1].FullName == "Talk  ·  example.com", "title, channel, site; an older extension without channels still works");
 Check(named[0].StatusText == "Muted in player" && named[1].StatusText == "Quiet", "the reason for silence is shown if it is known");
+Check(silent.Tabs[2].StatusText == "Muted site" && one.Tabs[1].StatusText == "Playing", "a muted tab is labelled as a muted site");
 byte[] Bytes(string text) => Encoding.UTF8.GetBytes(text);
 var read = Messages.ReadTabs(Bytes("""{"type":"tabs","tabs":[{"id":9,"title":"Song 🎵\nlive","site":"example.com","muted":true,"incognito":false,"since":1000,"quietSince":null,"extra":1}]}"""));
 Check(read is [{ Id: 9, Title: "Song 🎵 live", Muted: true, QuietSinceUtc: null }], "a list of tabs is read, unknown fields are ignored");
 foreach (var bad in new[] { "", "{", "null", "[]", """{"type":"other"}""", """{"type":"tabs"}""", """{"type":"tabs","tabs":[{"id":"x"}]}""", """{"type":"tabs","tabs":[{"id":1,"title":"\ud83d"}]}""", """{"type":"tabs","tabs":[null]}""" })
     try { Messages.ReadTabs(Bytes(bad)); Check(true, $"no crash with: {bad}"); }
     catch (Exception e) { Check(false, $"crash with: {bad} ({e.GetType().Name})"); }
+
+var video = Messages.ReadTabs(Bytes("""{"type":"tabs","tabs":[{"id":1,"since":1,"volume":45,"picture":"AAAA"},{"id":2,"since":1,"volume":null},{"id":3,"since":1,"volume":900}]}"""));
+Check(video is [{ Volume: 45, Picture: "AAAA" }, { Volume: null, Picture: "" }, { Volume: 100 }], "volume and picture are read, also when they are missing or impossible");
+Check(Encoding.UTF8.GetString(Messages.Write("volume", 7, 30)) == """{"do":"volume","tab":7,"value":30}""", "a request for a volume contains the value");
 
 // --- The real relay, started the way Chrome does it ---
 Process StartRelay() => Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ChromeMediaRelay.exe"), "chrome-extension://test/")

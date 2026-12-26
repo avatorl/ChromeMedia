@@ -1,5 +1,6 @@
 // The whole extension: tells the ChromeMedia app which tabs are playing sound, and does what the app asks
-// (go to a tab, mute it, unmute it). It talks only to the small relay program on this PC, never to the internet.
+// (go to a tab, mute it, unmute it, change the volume of a YouTube player). It talks to the small relay program on this PC.
+// Its only requests to the internet fetch the cover pictures of YouTube tabs from Google's picture servers.
 
 // The name under which the app registers its relay program with Chrome.
 const RELAY = "chromemedia.relay";
@@ -17,8 +18,13 @@ let reportWaiting = false;
 // Every tab heard: its number -> when it was first heard, when it last started, how long it has played before that,
 // when it went quiet (null while it plays), and its site.
 const heard = new Map();
-// What youtube.js reported about YouTube tabs: tab number -> channel, and whether the player is paused or muted.
+// What is known about YouTube tabs: tab number -> channel, address of the cover picture, whether the player is paused or
+// muted, and the position of its volume slider (0 to 100, or null if unknown).
 const players = new Map();
+// The cover pictures of the tabs in the list: address -> the small picture as text, or "" while it is missing.
+const pictures = new Map();
+// The height of the pictures sent to the app. Twice the size on a normal screen, so they are sharp on fine ones too.
+const PICTURE_HEIGHT = 96;
 // The pages in which youtube.js may run, as in manifest.json.
 const YOUTUBE = ["https://www.youtube.com/*", "https://music.youtube.com/*"];
 
@@ -59,7 +65,7 @@ async function listTabs() {
   const open = new Set(all.map(tab => tab.id));
   for (const map of [heard, players]) for (const id of map.keys()) if (!open.has(id)) map.delete(id);
 
-  const list = [];
+  const list = [], used = new Set();
   for (const tab of all) {
     let times = heard.get(tab.id);
     const site = siteOf(tab.url), muted = tab.mutedInfo?.muted ?? false;
@@ -69,6 +75,9 @@ async function listTabs() {
       times.quietSince = null;
       times.site = site;
     } else {
+      // Chrome never reports a video that was muted in its player from the start, but youtube.js knows about it. It is
+      // listed as if it had played before, so it also stays while it is paused.
+      if (!times && playsMuted(tab, site)) heard.set(tab.id, times = { since: now, started: now, played: LONG_SOUND_MS, quietSince: now, site });
       if (!times) continue;
       if (times.quietSince === null) {
         times.quietSince = now;
@@ -79,14 +88,20 @@ async function listTabs() {
       const over = times.played < LONG_SOUND_MS && now - times.quietSince > KEEP_SHORT_MS;
       if (!muted && (over || times.site !== site)) { heard.delete(tab.id); continue; }
     }
+    // Notes about the player count only while the tab is still on YouTube; they may be older than the page.
+    const notes = isYouTube(site) ? players.get(tab.id) : undefined;
+    // No picture for incognito tabs: it would be fetched by the normal profile and could stay in its store of web files.
+    const cover = tab.incognito ? "" : notes?.picture ?? "";
+    if (cover) used.add(cover);
     list.push({
       id: tab.id,
       // toWellFormed repairs a title that was cut in the middle of an emoji, which the app could not read.
       title: titleOf(tab.title ?? "", site).toWellFormed(),
       site,
-      // Only while the tab is still on YouTube; the notes may be older than the page.
-      channel: isYouTube(site) ? (players.get(tab.id)?.channel ?? "").toWellFormed() : "",
-      player: isYouTube(site) ? players.get(tab.id)?.player ?? "" : "",
+      channel: (notes?.channel ?? "").toWellFormed(),
+      player: notes?.player ?? "",
+      volume: notes?.volume ?? null,
+      picture: pictures.get(cover) ?? "",
       muted,
       incognito: tab.incognito,
       since: times.since,
@@ -94,7 +109,77 @@ async function listTabs() {
       stays: times.played >= LONG_SOUND_MS,
     });
   }
+  // Forget the pictures of tabs that have left, and fetch the ones still missing. The list doesn't wait for them.
+  for (const address of pictures.keys()) if (!used.has(address)) pictures.delete(address);
+  for (const address of used) if (!pictures.has(address)) fetchPicture(address);
   return list;
+}
+
+// Fetches a cover picture, makes it small and reports the list again. If that fails, the app keeps showing an icon.
+async function fetchPicture(address) {
+  // Noted at once, so that the same picture isn't requested again in the meantime, or over and over if it is missing.
+  pictures.set(address, "");
+  try {
+    // The address comes from a web page, so only Google's picture servers are accepted (the same ones as in manifest.json).
+    const { protocol, hostname } = new URL(address);
+    if (protocol !== "https:" || !(hostname === "i.ytimg.com" || hostname.endsWith(".googleusercontent.com"))) return;
+    // WARNING: this goes over the internet, so Google sees that the picture was requested. It carries no cookies and no
+    // address of a page, and the browser's own copy is used if there is one.
+    const reply = await fetch(address, { credentials: "omit", referrerPolicy: "no-referrer", cache: "force-cache" });
+    if (!reply.ok) return;
+    const full = await createImageBitmap(await reply.blob());
+    // YouTube puts black bars above and below some video pictures to make them 4:3. Cut those off.
+    const bars = hostname === "i.ytimg.com" && Math.abs(full.width / full.height - 4 / 3) < 0.02;
+    const height = bars ? full.width * 9 / 16 : full.height;
+    const canvas = new OffscreenCanvas(Math.max(1, Math.round(PICTURE_HEIGHT * full.width / height)), PICTURE_HEIGHT);
+    const pen = canvas.getContext("2d");
+    pen.imageSmoothingQuality = "high";
+    pen.drawImage(full, 0, (full.height - height) / 2, full.width, height, 0, 0, canvas.width, canvas.height);
+    full.close();
+    // Messages to the app are text, so the picture is written as text too (Base64), a few thousand characters.
+    const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/jpeg", quality: 0.85 })).arrayBuffer());
+    // The tab may have moved on to the next video in the meantime.
+    if (!pictures.has(address)) return;
+    pictures.set(address, btoa(String.fromCharCode(...bytes)));
+    report();
+  } catch (error) { console.warn("A cover picture could not be fetched. The app shows an icon instead.", error); }
+}
+
+// Runs inside a YouTube page, as part of the page, because only there YouTube's own player controls can be reached. They
+// are not officially documented for this use. With a number it first moves the player's volume slider there (0 to 100).
+// Returns the slider's position, or null if the page has no such player; the app then shows no slider.
+function playerVolume(wanted) {
+  const all = [...document.querySelectorAll(".html5-video-player")].filter(p => typeof p.getVolume === "function");
+  const player = all.find(p => p.querySelector("video")?.paused === false) ?? all.find(p => p.id === "movie_player") ?? all[0];
+  if (!player) return null;
+  // YouTube Music has a slider of its own, which doesn't follow the player and turns low positions into even lower volumes.
+  // So there the slider itself is moved and read, and the app shows the same position as the page.
+  const slider = document.querySelector("ytmusic-player-bar #volume-slider");
+  if (wanted !== null) {
+    if (slider) {
+      slider.value = wanted;
+      slider.dispatchEvent(new CustomEvent("change", { bubbles: true }));
+    } else player.setVolume(wanted);
+    // Like YouTube's own slider: turning up the volume also ends the player's own mute.
+    if (wanted > 0 && player.isMuted()) player.unMute();
+  }
+  return Math.round(slider?.value ?? player.getVolume());
+}
+
+// Reads or changes the volume of a YouTube tab and reports the result.
+async function volumeOf(tabId, wanted = null) {
+  const [answer] = await chrome.scripting.executeScript({ target: { tabId }, world: "MAIN", func: playerVolume, args: [wanted] });
+  const notes = players.get(tabId);
+  if (!notes || notes.volume === answer.result) return;
+  notes.volume = answer.result;
+  if (heard.has(tabId)) report();
+}
+
+// Whether a tab shows a YouTube video or song that is playing, but is muted in YouTube's own player. Only pages with a video
+// count, not the start page or a list of videos.
+function playsMuted(tab, site) {
+  if (!isYouTube(site) || players.get(tab.id)?.player !== "muted") return false;
+  return site === "music.youtube.com" || /^\/(watch|shorts|live)\b/.test(new URL(tab.url).pathname);
 }
 
 // Whether a site is one of the two that youtube.js reports about.
@@ -131,6 +216,7 @@ async function obey(message) {
       }
       case "mute": await chrome.tabs.update(message.tab, { muted: true }); break;
       case "unmute": await chrome.tabs.update(message.tab, { muted: false }); break;
+      case "volume": await volumeOf(message.tab, Math.min(100, Math.max(0, Math.round(message.value)))); break;
     }
   } catch {
     // The tab was closed a moment ago. A fresh list removes it from the app too.
@@ -141,8 +227,11 @@ async function obey(message) {
 // News from youtube.js.
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (message.type !== "player" || !sender.tab) return;
-  players.set(sender.tab.id, { channel: message.channel, player: message.player });
-  if (heard.has(sender.tab.id)) report();
+  const id = sender.tab.id;
+  players.set(id, { channel: message.channel, player: message.player, picture: message.picture ?? "", volume: players.get(id)?.volume ?? null });
+  if (heard.has(id) || message.player === "muted") report();
+  // The page may be closing or showing an error. Then the volume just stays unknown.
+  volumeOf(id).catch(() => {});
 });
 
 // Chrome starts youtube.js only in pages loaded from now on. So when this script starts, it asks the YouTube tabs that are

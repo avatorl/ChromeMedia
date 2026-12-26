@@ -97,8 +97,8 @@ public sealed class Bridge : IDisposable
         if (!_stop.IsCancellationRequested) Changed?.Invoke();
     }
 
-    // Asks a profile's extension to "show", "mute" or "unmute" a tab. Returns false if that profile is no longer connected.
-    public async Task<bool> AskAsync(int profile, string what, int tab)
+    // Asks a profile's extension to "show", "mute" or "unmute" a tab, or to set its "volume" to a value. Returns false if that profile is no longer connected.
+    public async Task<bool> AskAsync(int profile, string what, int tab, int? value = null)
     {
         Link? link;
         lock (_links) link = _links.Find(l => l.Number == profile);
@@ -108,7 +108,7 @@ public sealed class Bridge : IDisposable
         try
         {
             await link.Writing.WaitAsync(patience.Token);
-            try { await Frames.WriteAsync(link.Pipe, Messages.Write(what, tab), patience.Token); }
+            try { await Frames.WriteAsync(link.Pipe, Messages.Write(what, tab, value), patience.Token); }
             finally { link.Writing.Release(); }
             return true;
         }

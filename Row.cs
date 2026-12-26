@@ -1,7 +1,9 @@
 // One line in the window's list: a tab that plays sound, is muted, or has gone quiet.
 using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using ChromeMedia.Core;
 
 namespace ChromeMedia;
@@ -28,6 +30,36 @@ public sealed class Row(string key) : INotifyPropertyChanged
         _ => "\uE774",
     };
 
+    // The cover picture of a YouTube tab, or nothing. The icon above shows only while there is no picture.
+    public Brush? Picture { get; private set; }
+    public Visibility IconVisibility => Picture == null ? Visibility.Visible : Visibility.Collapsed;
+    private string _pictureText = "";
+
+    // For this long after the user moved the slider, it stays where they put it. Reports from Chrome arrive a little late
+    // and would otherwise pull it back while it is being dragged.
+    public const int OwnVolumeMs = 1000;
+    private long _ownVolumeUntil;
+    private int _volume;
+
+    // The volume slider, from 0 to 100. Only YouTube players have one. Setting it means that the user moved it.
+    public bool HasVolume => Tab.Tab.Volume != null;
+    public string VolumeTip => $"Volume: {_volume}%";
+    public double Volume
+    {
+        get => _volume;
+        set
+        {
+            int chosen = (int)Math.Round(value);
+            if (chosen == _volume) return;
+            _volume = chosen;
+            // What is on the screen no longer matches the last report, so the next one must be shown even if it is the same.
+            _shown = default;
+            _ownVolumeUntil = Environment.TickCount64 + OwnVolumeMs;
+            PropertyChanged?.Invoke(this, new(nameof(VolumeTip)));
+            ((App)Application.Current).SetVolume(Tab, chosen);
+        }
+    }
+
     // The key that goes to this tab ("1" to "9", then "0"), or nothing for later ones.
     public string Number { get; private set; } = "";
     public Visibility NumberVisibility => Number == "" ? Visibility.Collapsed : Visibility.Visible;
@@ -41,7 +73,7 @@ public sealed class Row(string key) : INotifyPropertyChanged
     public string MuteTip => Tab.Tab.Muted ? "Unmute this tab (M)" : "Mute this tab (M)";
 
     // What is on the screen now, to notice whether anything changed.
-    private (PlayingTab, string, bool, Brush) _shown;
+    private (PlayingTab, string, bool, Brush, int) _shown;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -50,13 +82,16 @@ public sealed class Row(string key) : INotifyPropertyChanged
     public void Show(PlayingTab tab, string number, bool showProfile)
     {
         var tone = tab.State switch { TabState.Playing => Tone.Playing, TabState.Muted => Tone.Muted, _ => Tone.Quiet };
-        var now = (tab, number, showProfile, Theme.Dot(tone));
+        if (Environment.TickCount64 >= _ownVolumeUntil) _volume = tab.Tab.Volume ?? 0;
+        var now = (tab, number, showProfile, Theme.Dot(tone), _volume);
         if (now.Equals(_shown)) return;
         _shown = now;
 
         Tab = tab;
         Number = number;
         Title = tab.Title;
+        // Reading a picture takes a moment, so it is only done for a new one.
+        if (tab.Tab.Picture != _pictureText) Picture = ReadPicture(_pictureText = tab.Tab.Picture);
         Status = tab.StatusText;
         (Dot, Ink) = (Theme.Dot(tone), Theme.Ink(tone));
         Detail = string.Join("  ·  ", new[]
@@ -68,5 +103,27 @@ public sealed class Row(string key) : INotifyPropertyChanged
         }.Where(part => part != ""));
         Tip = $"{Title}\n{Detail}\nClick to go to this tab" + (number != "" ? $" (or press {number})" : "");
         PropertyChanged?.Invoke(this, new(string.Empty));
+    }
+
+    // Turns the text from the extension back into a picture. A damaged one counts as missing.
+    private static ImageBrush? ReadPicture(string text)
+    {
+        if (text == "") return null;
+        try
+        {
+            var image = new BitmapImage();
+            image.BeginInit();
+            // Read everything now, so that the data can be released.
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.StreamSource = new MemoryStream(Convert.FromBase64String(text));
+            image.EndInit();
+            // A square album cover stands complete in the middle of the wide place.
+            var brush = new ImageBrush(image) { Stretch = Stretch.Uniform };
+            RenderOptions.SetBitmapScalingMode(brush, BitmapScalingMode.HighQuality);
+            brush.Freeze();
+            return brush;
+        }
+        catch (Exception e) when (e is FormatException or NotSupportedException or IOException or ArgumentException or InvalidOperationException
+            or System.Runtime.InteropServices.COMException) { return null; }
     }
 }

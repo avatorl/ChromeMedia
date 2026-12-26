@@ -246,6 +246,31 @@ public partial class App : Application
         if (!await _bridge.AskAsync(tab.Profile, tab.Tab.Muted ? "unmute" : "mute", tab.Tab.Id)) SayDisconnected();
     }
 
+    // The volume last chosen for a tab and not sent yet. While a tab is in here, a round of SetVolume is busy with it.
+    private readonly Dictionary<string, int?> _volumes = [];
+
+    // Moves the volume of a YouTube player. Dragging the slider gives many values; the newest one is sent about 20 times a
+    // second and those in between are skipped.
+    public async void SetVolume(PlayingTab tab, int volume)
+    {
+        bool busy = _volumes.ContainsKey(tab.Key);
+        _volumes[tab.Key] = volume;
+        if (busy) return;
+        try
+        {
+            while (_volumes[tab.Key] is { } next)
+            {
+                _volumes[tab.Key] = null;
+                if (!await _bridge.AskAsync(tab.Profile, "volume", tab.Tab.Id, next)) { SayDisconnected(); break; }
+                await Task.Delay(50);
+            }
+        }
+        finally { _volumes.Remove(tab.Key); }
+        // By then Chrome has reported the real volume, which differs from the slider if the page didn't obey.
+        await Task.Delay(Row.OwnVolumeMs + 100);
+        if (_window!.IsVisible) _window.Refresh();
+    }
+
     // Mutes every tab in the list, also the paused ones. If all are muted already, it brings back those it muted before.
     public async void ToggleMuteAll()
     {

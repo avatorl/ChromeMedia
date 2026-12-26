@@ -1,11 +1,13 @@
 // The narrow strip shown when the window is collapsed. Click it to expand; drag it to move it along the top edge of any
-// monitor. It shows how many tabs are playing, and the title if there is only one.
+// monitor; drag one of its ends to change its width. It shows how many tabs are playing, and the title if there is only one.
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Shapes;
 using ChromeMedia.Core;
 
@@ -53,7 +55,8 @@ public partial class StripWindow : Window
     // Updates the counts and the text.
     public void Refresh()
     {
-        int playing = _snapshot.Count(TabState.Playing), muted = _snapshot.Count(TabState.Muted);
+        SetWidth();
+        int playing = _snapshot.Count(TabState.Playing), muted = _snapshot.Count(TabState.Muted), quiet = _snapshot.Count(TabState.Quiet);
         // Mention what matters most: a message, then playing tabs, then muted ones.
         // A title is only shown if it is the only one of its kind; naming one of several would be arbitrary.
         var mention = playing > 0 ? _snapshot.Tabs.Where(t => t.State == TabState.Playing).ToList()
@@ -66,17 +69,18 @@ public partial class StripWindow : Window
         // Pointing at the text shows it in full, or all titles if it only says how many there are.
         string tip = App.Message == null && mention.Count > 1 ? string.Join("\n", mention.Select(t => t.FullName)) : text;
 
-        var now = (playing, muted, _snapshot.Tabs.Count, text, tip, Theme.IsDark);
+        var now = (playing, muted, quiet, text, tip, Theme.IsDark);
         if (now.Equals(_shown)) return;
         _shown = now;
 
         Fill(Playing, PlayingDot, PlayingCount, Tone.Playing, playing);
         Fill(Muted, MutedDot, MutedCount, Tone.Muted, muted);
+        Fill(Quiet, QuietDot, QuietCount, Tone.Quiet, quiet);
         App.ShowMuteAll(MuteAll, _snapshot);
-        Divider.Visibility = ShowIf(playing + muted > 0);
+        Divider.Visibility = ShowIf(playing + muted + quiet > 0);
         Now.Text = text;
         Now.ToolTip = tip;
-        AutomationProperties.SetName(this, $"{playing} tabs playing, {muted} muted. {text}");
+        AutomationProperties.SetName(this, $"{playing} tabs playing, {muted} muted, {quiet} paused or quiet. {text}");
     }
 
     // Shows one triangle with its count, or neither if the count is zero.
@@ -87,7 +91,7 @@ public partial class StripWindow : Window
         number.Text = count.ToString();
     }
 
-    // Something hidden takes up no room.
+    // Something hidden takes up no room; the text gets it, so the strip itself keeps its width.
     private static Visibility ShowIf(bool condition) => condition ? Visibility.Visible : Visibility.Collapsed;
 
     // The strip can appear right under the mouse. After a double click on the window's title bar, the second click would
@@ -119,6 +123,67 @@ public partial class StripWindow : Window
         StayInPlace();
     }
 
+    // Gives the strip the width the user chose, or the normal one. It is never too narrow for a few words of text, and never
+    // wider than its monitor.
+    private void SetWidth()
+    {
+        if (_dragging) return;
+        double font = Settings.Current.FontSize;
+        Bar.MinWidth = font * 22;
+        Bar.Width = Math.Max(Bar.MinWidth, Settings.Current.StripWidth ?? font * 39);
+        if (Settings.Current is { StripLeft: { } left, StripTop: { } top })
+            Bar.MaxWidth = Math.Max(Bar.MinWidth, (StripBand.AreaAt(left, top).Width - 2 * StripBand.GapAt(left, top)) / Scale);
+    }
+
+    // How many real pixels one of WPF's units has on this monitor.
+    private double Scale => VisualTreeHelper.GetDpi(this).DpiScaleX;
+
+    // Dragging an end of the strip: where the mouse and the strip were at the start. Real screen positions are used, because
+    // positions within the strip shift while it changes.
+    private int _mouseAtStart;
+    private Area _placeAtStart;
+
+    private void EndPressed(object sender, DragStartedEventArgs e) => StartResize(System.Windows.Forms.Cursor.Position.X);
+    private void EndMoved(object sender, DragDeltaEventArgs e) => Resize(sender == LeftEnd, System.Windows.Forms.Cursor.Position.X);
+    private void EndReleased(object sender, DragCompletedEventArgs e) => FinishResize(sender == LeftEnd);
+
+    private void StartResize(int mouse)
+    {
+        _dragging = true;
+        (_mouseAtStart, _placeAtStart) = (mouse, Desktop.PlaceOf(this));
+    }
+
+    // Follows the mouse. The other end stays where it is, and the end being dragged stops at the edge of the monitor.
+    private void Resize(bool left, int mouse)
+    {
+        var (start, area) = (_placeAtStart, StripBand.AreaOf(this));
+        int gap = StripBand.GapAt(start.Left, start.Top), moved = mouse - _mouseAtStart;
+        int wanted = start.Width + (left ? -moved : moved);
+        int most = left ? start.Right - area.Left - gap : area.Right - gap - start.Left;
+        Bar.Width = Math.Max(Bar.MinWidth, Math.Min(wanted, most) / Scale);
+        UpdateLayout();
+        if (left) Desktop.Move(this, start with { Left = start.Right - Desktop.PlaceOf(this).Width }, keepSize: true);
+    }
+
+    // Remembers the new width, or treats it as a click on the strip if the end wasn't moved.
+    private void FinishResize(bool left)
+    {
+        _dragging = false;
+        var now = Desktop.PlaceOf(this);
+        if (Math.Abs(now.Width - _placeAtStart.Width) < 4)
+        {
+            SetWidth();
+            if (!JustAppeared) App.ShowWindow();
+        }
+        else
+        {
+            Settings.Current.StripWidth = Bar.ActualWidth;
+            // Dragging the right end doesn't change the place, so the saved one stays, even if the strip had to move aside.
+            if (left) RememberPlace(now.Left, _placeAtStart.Top);
+        }
+        StayInPlace();
+    }
+
     // Tells a click from a drag: a click leaves the strip where it was and expands it.
     private void Pressed(object sender, MouseButtonEventArgs e)
     {
@@ -142,7 +207,7 @@ public partial class StripWindow : Window
     // Notes the strip's place in the settings, so it returns there after a restart.
     private static void RememberPlace(int left, int top) => (Settings.Current.StripLeft, Settings.Current.StripTop) = (left, top);
 
-    // The strip grows and shrinks with its content. Windows sends this message once the strip really has its new size. WPF's
+    // The strip changes its size with the text size, the user's choice of width and the monitor's scaling. Windows sends this message once the strip really has its new size. WPF's
     // own "SizeChanged" comes too early: the old width would be used, and a growing strip would stick out of the screen.
     private IntPtr FollowSize(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
@@ -157,6 +222,9 @@ public partial class StripWindow : Window
     public void StayInPlace()
     {
         if (_dragging || Settings.Current is not { StripLeft: { } left, StripTop: { } top }) return;
+        // The strip may have come to a wider or narrower monitor.
+        SetWidth();
+        UpdateLayout();
         var now = Desktop.PlaceOf(this);
         var (x, y) = Placement.Strip(left, top, now.Width, [StripBand.AreaAt(left, top)], StripBand.GapAt(left, top));
         // The saved place stays the goal, so the strip returns to it when the other one no longer needs the room.

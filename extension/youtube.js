@@ -1,13 +1,14 @@
-// Runs only in YouTube and YouTube Music pages. Reads the name of the channel or artist, and whether the player is paused or
-// muted, and tells background.js. It changes nothing on the page and sends nothing over the internet.
+// Runs only in YouTube and YouTube Music pages. Reads the name of the channel or artist, the address of the cover picture,
+// and whether the player is paused or muted, and tells background.js. It changes nothing on the page and sends nothing over
+// the internet itself; background.js fetches the picture.
 (() => {
   let last = "";        // what was reported last, so that nothing is sent twice
   let timers = [];
 
   // The player that matters: one that can be heard, otherwise one that plays, otherwise the page's main one. A page can hold
-  // several, such as previews.
+  // several. The small previews that play without sound when the mouse is on a video don't count.
   function player() {
-    const all = [...document.querySelectorAll("video")].filter(v => v.currentSrc);
+    const all = [...document.querySelectorAll("video")].filter(v => v.currentSrc && !v.closest("#inline-preview-player, ytd-video-preview"));
     return all.find(v => !v.paused && !v.muted && v.volume > 0)
       ?? all.find(v => !v.paused)
       ?? all.find(v => v.classList.contains("html5-main-video"))
@@ -22,7 +23,16 @@
     return (artist || visible?.textContent || "").trim().slice(0, 200);
   }
 
-  // Sends the name and the state of the player to background.js, if either has changed.
+  // The address of the cover picture that the page gives to Windows' media controls: the smallest one that is still sharp
+  // enough for the app, otherwise the largest. Empty if there is none; the app then shows an icon.
+  function picture() {
+    const all = [...(navigator.mediaSession?.metadata?.artwork ?? [])]
+      .map(p => ({ src: p.src, width: parseInt(p.sizes) || 0 }))
+      .sort((a, b) => a.width - b.width);
+    return (all.find(p => p.width >= 190) ?? all.at(-1))?.src ?? "";
+  }
+
+  // Sends the name, the picture's address and the state of the player to background.js, if any of them has changed.
   function tell() {
     // After the extension was reloaded, this old copy has lost its connection. The new copy takes over.
     if (!chrome.runtime?.id) return stop();
@@ -30,6 +40,10 @@
     const news = {
       type: "player",
       channel: channel(),
+      picture: picture(),
+      // Only shows background.js that the volume changed. YouTube adjusts this number for loud videos, so the position of
+      // its slider has to be read in another way (playerVolume in background.js).
+      loudness: video?.volume ?? null,
       player: !video ? "" : video.paused || video.ended ? "paused" : video.muted || video.volume === 0 ? "muted" : "playing",
     };
     const text = JSON.stringify(news);
@@ -39,10 +53,10 @@
     chrome.runtime.sendMessage(news).catch(() => { last = ""; });
   }
 
-  // Looks now and twice more shortly after, because YouTube fills in the name a moment after a video starts.
+  // Looks now and a few more times shortly after, because YouTube fills in the name and picture a moment after a video starts.
   function look() {
     timers.forEach(clearTimeout);
-    timers = [100, 1500, 4000].map(ms => setTimeout(tell, ms));
+    timers = [100, 1500, 4000, 10000].map(ms => setTimeout(tell, ms));
   }
 
   // These events come from the players and from YouTube's own page changes. Nothing is checked regularly.
