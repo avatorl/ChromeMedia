@@ -26,6 +26,7 @@
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Hover}" /></Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Hover}" /></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Back" Property="Opacity" Value="0.35" /></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -96,15 +97,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <!-- Tooltips, in the colours of the window: long texts continue on the next line -->
-        <Style TargetType="ToolTip">
-            <Setter Property="Background" Value="{DynamicResource Menu}" /><Setter Property="BorderBrush" Value="{DynamicResource Line}" />
-            <Setter Property="Foreground" Value="{DynamicResource Text}" /><Setter Property="FontSize" Value="{DynamicResource SizeSmall}" />
-            <Setter Property="Padding" Value="10,8" />
-            <Setter Property="ContentTemplate">
-                <Setter.Value><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" MaxWidth="560" /></DataTemplate></Setter.Value>
-            </Setter>
-        </Style>
     </Window.Resources>
 
     <Grid Background="{DynamicResource Tint}">
@@ -120,6 +112,11 @@
                 <!-- The same music note as in the strip. -->
                 <TextBlock Text="&#xEC4F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="{DynamicResource SizeTitle}" VerticalAlignment="Center" Margin="16,0,0,0" />
                 <TextBlock Text="ChromeMedia" FontWeight="SemiBold" Margin="10,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <!-- Pauses all YouTube videos, or plays them again. -->
+                <!-- The surrounding part keeps a click on the greyed-out button from counting as a click on the title bar. -->
+                <Border DockPanel.Dock="Left" Background="Transparent" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button x:Name="PauseAll" Style="{StaticResource BarButton}" Width="34" Visibility="Collapsed" ToolTipService.ShowOnDisabled="True" Click="PauseAllClicked" />
+                </Border>
                 <!-- Mutes all tabs. It stands here because some programs draw their own buttons next to the ones on the right. -->
                 <Button x:Name="MuteAll" Style="{StaticResource BarButton}" Width="34" HorizontalAlignment="Left" Visibility="Collapsed" Click="MuteAllClicked" />
             </DockPanel>

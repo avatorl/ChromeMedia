@@ -89,8 +89,14 @@ public sealed class Row(string key) : INotifyPropertyChanged
     public Brush Ink { get; private set; } = Brushes.Transparent;
 
     // A crossed-out loudspeaker or a loudspeaker, from Windows' own icon font.
-    public string MuteIcon => Tab.Tab.Muted ? "\uE74F" : "\uE767";
-    public string MuteTip => Tab.Tab.Muted ? "Unmute this tab (M)" : "Mute this tab (M)";
+    public string MuteIcon => Tab.Silenced ? "\uE74F" : "\uE767";
+    public string MuteTip => (Tab.Silenced, Tab.HasPlayer) switch
+    {
+        (false, true) => "Mute this video (M)",
+        (false, false) => "Mute this tab (M)",
+        (true, true) => "Unmute this video (M)",
+        (true, false) => "Unmute this tab (M)",
+    };
 
     // What is on the screen now, to notice whether anything changed.
     private (PlayingTab, string, bool, Brush, int) _shown;

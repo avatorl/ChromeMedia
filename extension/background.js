@@ -1,5 +1,5 @@
 // The whole extension: tells the ChromeMedia app which tabs are playing sound, and does what the app asks
-// (go to a tab, mute it, unmute it, and in YouTube tabs change the volume, play, pause, skip, shuffle or like). It talks to the small relay program on this PC.
+// (go to a tab, mute it, unmute it, and in YouTube tabs mute or unmute the player itself, change the volume, play, pause, skip, shuffle or like). It talks to the small relay program on this PC.
 // Its only requests to the internet fetch the cover pictures of YouTube tabs from Google's picture servers.
 
 // The name under which the app registers its relay program with Chrome.
@@ -100,6 +100,7 @@ async function listTabs() {
       site,
       channel: (notes?.channel ?? "").toWellFormed(),
       player: notes?.player ?? "",
+      playerMuted: notes?.playerMuted ?? false,
       volume: notes?.volume ?? null,
       controls: notes?.controls ?? null,
       picture: pictures.get(cover) ?? "",
@@ -147,15 +148,35 @@ async function fetchPicture(address) {
 }
 
 // Runs inside a YouTube page, as part of the page, because only there YouTube's own player controls can be reached. They
-// are not officially documented for this use. With a number it first moves the player's volume slider there (0 to 100).
+// are not officially documented for this use. With a number it first moves the player's volume slider there (0 to 100). With
+// "mute" it mutes the player so that its own loudspeaker shows it. With "unmute" it ends that mute, and turns the volume up to a quarter if it was at zero.
 // Returns the slider's position, or null if the page has no such player; the app then shows no slider.
-function playerVolume(wanted) {
+async function playerVolume(wanted) {
   const all = [...document.querySelectorAll(".html5-video-player")].filter(p => typeof p.getVolume === "function");
   const player = all.find(p => p.querySelector("video")?.paused === false) ?? all.find(p => p.id === "movie_player") ?? all[0];
   if (!player) return null;
   // YouTube Music has a slider of its own, which doesn't follow the player and turns low positions into even lower volumes.
   // So there the slider itself is moved and read, and the app shows the same position as the page.
   const slider = document.querySelector("ytmusic-player-bar #volume-slider");
+  // YouTube Music's loudspeaker doesn't follow the player, so there the page's own button is pressed. It shows as muted
+  // exactly when the slider is at zero.
+  const button = document.querySelector("ytmusic-player-bar .volume");
+  const atZero = () => Number(slider?.value ?? player.getVolume()) === 0;
+  if (wanted === "mute") {
+    if (!button) player.mute();
+    else if (!atZero()) button.click();
+    wanted = null;
+  }
+  if (wanted === "unmute") {
+    wanted = null;
+    if (button && atZero()) {
+      button.click();
+      // The page moves its slider back a moment later.
+      await new Promise(done => setTimeout(done, 200));
+    }
+    if (player.isMuted()) player.unMute();
+    if (atZero()) wanted = 25;
+  }
   if (wanted !== null) {
     if (slider) {
       slider.value = wanted;
@@ -217,6 +238,8 @@ async function obey(message) {
       }
       case "mute": await chrome.tabs.update(message.tab, { muted: true }); break;
       case "unmute": await chrome.tabs.update(message.tab, { muted: false }); break;
+      case "muteplayer": await volumeOf(message.tab, "mute"); break;
+      case "unmuteplayer": await volumeOf(message.tab, "unmute"); break;
       case "volume": await volumeOf(message.tab, Math.min(100, Math.max(0, Math.round(message.value)))); break;
       // These are buttons of the YouTube page, so youtube.js does them.
       case "play": case "pause": case "previous": case "next": case "like": case "unlike": case "shuffle": case "unshuffle":
@@ -233,7 +256,7 @@ async function obey(message) {
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (message.type !== "player" || !sender.tab) return;
   const id = sender.tab.id;
-  players.set(id, { channel: message.channel, player: message.player, picture: message.picture ?? "", controls: message.controls ?? null, volume: players.get(id)?.volume ?? null });
+  players.set(id, { channel: message.channel, player: message.player, playerMuted: message.playerMuted ?? false, picture: message.picture ?? "", controls: message.controls ?? null, volume: players.get(id)?.volume ?? null });
   if (heard.has(id) || message.player === "muted") report();
   // The page may be closing or showing an error. Then the volume just stays unknown.
   volumeOf(id).catch(() => {});

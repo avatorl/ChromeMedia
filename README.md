@@ -16,7 +16,8 @@ It is free and open source, and has two parts that work together: a small Window
 
 - Lists every tab that is playing, with its title and site. For YouTube and YouTube Music it also shows the channel or artist and the cover picture.
 - Goes to a tab with one click, even if its window is minimised.
-- Mutes and unmutes a single tab, or all tabs at once.
+- Mutes and unmutes a single video or tab, or all tabs at once. A YouTube video is muted in its own player, so you see it on the page.
+- Pauses all YouTube and YouTube Music videos at once, and plays them again. Other sites keep playing.
 - Plays, pauses, skips and likes in YouTube and YouTube Music tabs, shuffles in YouTube Music, and changes the volume of each separately.
 - Collapses to a thin strip at the top of the screen that shows how many tabs are playing, muted, quiet or paused. A music note at its left end marks it. It keeps the width you give it; long names are shortened to fit.
 - Opens from any program with `Ctrl+Alt+Page Up`, or from its triangle icon next to the clock.
@@ -74,9 +75,10 @@ Switch off **Start with Windows** in the app's settings, choose **Exit** next to
 | To do this | Click | Or press |
 |---|---|---|
 | Go to a tab | its row | `1` to `9`, `0` for the tenth |
-| Mute or unmute a tab | the loudspeaker | `M` for the selected row |
+| Mute or unmute a video or tab | the loudspeaker | `M` for the selected row |
 | Play, pause, previous, next or like in a YouTube or YouTube Music tab, or shuffle in YouTube Music | the buttons that appear when you point at its row | |
 | Change the volume of a YouTube or YouTube Music tab | the slider that appears when you point at its row | |
+| Pause all YouTube videos, or play them again | the pause button in the title bar or on the strip | |
 | Mute all tabs, or unmute them again | the loudspeaker in the title bar or on the strip | |
 | Collapse to the strip | the title bar | `Esc` |
 | Open the full window | the strip | `Ctrl+Alt+Page Up` |
@@ -85,15 +87,19 @@ Switch off **Start with Windows** in the app's settings, choose **Exit** next to
 | Change the settings | the gear | |
 | Change the text size | the gear | `Ctrl` with `+`, `-` or `0` |
 
-Muting all covers the tabs in the list at that moment, also the paused ones. Unmuting them again leaves tabs muted that you had muted separately before.
+On YouTube and YouTube Music the loudspeaker of a row mutes the video in its own player, as the loudspeaker on the page does. On other sites, which the extension can't read, it mutes the whole tab, like **Mute site** in the menu of a Chrome tab. It is crossed out if either kind of mute is on, and unmuting ends both. **Mute all** works in the same way for each tab.
+
+**Pause all** acts on the YouTube videos in the list, and is greyed out if there are none. A second click plays those it paused; if there are none, it plays all paused videos.
+
+Muting all covers the tabs in the list at that moment, also the paused ones. Unmuting them again leaves muted what you had muted separately before. YouTube remembers that its player is muted, so a video that you open afterwards can start muted.
 
 YouTube and YouTube Music tabs show the cover picture of the video or song. Without a picture, a TV marks YouTube and a music note marks YouTube Music. A globe marks any other site. Incognito tabs never show a picture.
 
 The buttons press the page's own buttons, without bringing Chrome to the front. A button is left out if the page doesn't have it, such as **previous** for a video outside a playlist. A highlighted thumb means that you like the video already; click it to remove your like. A highlighted shuffle sign means that shuffle is on. Liking is real: it changes your YouTube account, and you need to be signed in.
 
-The volume slider moves the page's own volume slider. Turning it up also ends the player's own mute, but a muted tab stays muted. Other sites have no slider, because Chrome lets extensions only mute them.
+The volume slider moves the page's own volume slider. Turning it up also ends the player's own mute, but a muted tab stays muted. A video muted on YouTube Music shows its volume as 0 until it is unmuted. Other sites have no slider, because Chrome lets extensions only mute them.
 
-Green means playing. Orange means that the tab is muted in Chrome or with this app ("Muted site"). A grey triangle means that nothing can be heard for another reason, for example because the video is muted in YouTube's own player ("Muted in player"). Two grey bars mean that a YouTube video is paused, whether it is also muted or not. On other sites the app can't tell these cases apart and says "Quiet". The strip shows the same icons, each with the number of tabs, and leaves out those it doesn't need.
+Green means playing. Orange means that the whole tab is muted, in Chrome or with this app ("Muted site"). A grey triangle means that nothing can be heard for another reason, for example because the video is muted in YouTube's own player ("Muted in player"). Two grey bars mean that a YouTube video is paused, whether it is also muted or not. On other sites the app can't tell these cases apart and says "Quiet". The strip shows the same icons, each with the number of tabs, and leaves out those it doesn't need.
 
 ## Keep other windows below the strip
 
@@ -107,7 +113,7 @@ The triangle is green with the number of playing tabs, orange if all sounding ta
 
 ## Privacy
 
-The list of your tabs stays on your PC. The extension passes on only the title and site name of tabs that play sound, not full addresses, and only to the app. On YouTube and YouTube Music pages it also reads the channel or artist, the cover picture, the volume, whether the player is paused or muted, which buttons the player has, whether you like the video, and whether shuffle is on. It changes something there only when you use the slider or a button in the app: the volume, what plays and in which order, or your like. It can't read pages of any other site. The app and the extension write nothing about your tabs to a file or log.
+The list of your tabs stays on your PC. The extension passes on only the title and site name of tabs that play sound, not full addresses, and only to the app. On YouTube and YouTube Music pages it also reads the channel or artist, the cover picture, the volume, whether the player is paused or muted, which buttons the player has, whether you like the video, and whether shuffle is on. It changes something there only when you use the slider or a button in the app: the volume and mute, what plays and in which order, or your like. It can't read pages of any other site. The app and the extension write nothing about your tabs to a file or log.
 
 The extension uses the internet for one thing: it fetches the cover pictures of YouTube and YouTube Music tabs from Google's picture servers. Google can see these requests, as it does when you open the video itself. They contain no cookies and no information about your other tabs. For incognito tabs, no picture is fetched. The app opens this page in your browser if you click the version number in its settings.
 

@@ -100,6 +100,8 @@
       // its slider has to be read in another way (playerVolume in background.js).
       loudness: video?.volume ?? null,
       player: !video ? "" : video.paused || video.ended ? "paused" : video.muted || video.volume === 0 ? "muted" : "playing",
+      // Told separately, because a paused player can be muted too, and the app can then unmute it.
+      playerMuted: !!video && (video.muted || video.volume === 0),
     };
     const text = JSON.stringify(news);
     if (text === last) return;

@@ -36,6 +36,12 @@ var states = List(100, 10, new ProfileReport(1, [Tab(1, 1, quiet: 20, stays: tru
     Tab(3, 3, quiet: 20, stays: true) with { Player = "muted" }, Tab(4, 4, muted: true) with { Player = "playing" }, Tab(5, 5) with { Player = "playing" }]));
 Check(string.Join(",", states.Tabs.Select(t => t.StatusText)) == "Paused,Paused,Muted in player,Muted site,Playing", "paused comes before muted; muted in the player and muted site are told apart");
 
+// --- The loudspeaker of a row ---
+string Asks(TabReport tab) => string.Join(",", new PlayingTab(1, tab, TabState.Playing).MuteRequests);
+Check(Asks(Tab(1, 1)) == "mute" && Asks(Tab(1, 1) with { Player = "playing" }) == "muteplayer", "a video is muted in its player, another tab as a whole");
+Check(Asks(Tab(1, 1, muted: true)) == "unmute" && Asks(Tab(1, 1) with { Player = "paused", PlayerMuted = true }) == "unmuteplayer"
+    && Asks(Tab(1, 1, muted: true) with { Player = "muted" }) == "unmute,unmuteplayer", "unmuting ends whichever mutes there are");
+
 // --- Mute all ---
 string Ids(IEnumerable<PlayingTab> tabs) => string.Join(",", tabs.Select(t => t.Tab.Id));
 var mixed = List(100, 10, new ProfileReport(1, [Tab(1, 1), Tab(2, 2, muted: true), Tab(3, 3, quiet: 20, stays: true)]));
@@ -43,6 +49,13 @@ var silent = List(100, 10, new ProfileReport(1, [Tab(1, 1, muted: true), Tab(2, 
 Check(!mixed.AllMuted && Ids(mixed.ForMuteAll(new HashSet<string>())) == "1,3", "mute all takes the playing and paused tabs that aren't muted yet");
 Check(silent.AllMuted && Ids(silent.ForMuteAll(new HashSet<string> { "1/1", "1/3" })) == "1,3", "unmuting leaves out the tab that the user muted");
 Check(Ids(silent.ForMuteAll(new HashSet<string>())) == "1,2,3" && !Snapshot.Empty.AllMuted, "without a memory all are unmuted; an empty list isn't muted");
+var videos = List(100, 10, new ProfileReport(1, [Tab(1, 1) with { Player = "playing" }, Tab(2, 2, quiet: 20, stays: true) with { Player = "paused" }, Tab(3, 3)]));
+var stopped = List(100, 10, new ProfileReport(1, [Tab(1, 1, quiet: 20, stays: true) with { Player = "paused" }, Tab(2, 2, quiet: 20, stays: true) with { Player = "paused" }, Tab(3, 3)]));
+Check(!videos.AllPaused && Ids(videos.ForPauseAll(new HashSet<string>())) == "1", "pause all takes only the running videos, not other sites");
+Check(stopped.AllPaused && Ids(stopped.ForPauseAll(new HashSet<string> { "1/1" })) == "1" && Ids(stopped.ForPauseAll(new HashSet<string>())) == "1,2" && !mixed.AllPaused,
+    "play brings back what was paused by the button, or else every paused video");
+var inPlayer = List(100, 10, new ProfileReport(1, [Tab(1, 1) with { Player = "muted", PlayerMuted = true }, Tab(2, 2, muted: true)]));
+Check(inPlayer.AllMuted && Ids(inPlayer.ForMuteAll(new HashSet<string>())) == "1,2", "a video muted in its player counts as muted");
 
 // --- Two strips on one monitor ---
 var area = new Area(0, 0, 1920, 1032);

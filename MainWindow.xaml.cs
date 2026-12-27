@@ -17,6 +17,8 @@ public partial class MainWindow : Window
     private Snapshot _snapshot = Snapshot.Empty;
     // Where the app itself put the window. While it is still there, the user has not moved it.
     private Area? _putAt;
+    // Set when the monitors changed while the window was open: Windows may have moved it, so its place is not the user's choice.
+    private bool _movedByWindows;
 
     // Prepares the window: the list, the settings panel, and the reactions to messages from Windows.
     public MainWindow()
@@ -86,6 +88,7 @@ public partial class MainWindow : Window
     // Shows the window with the size, position and monitor it had when it was last hidden, also after a restart.
     public void ShowInPlace()
     {
+        Area? target = null;
         // A window that is still maximized or minimized from before is put back correctly by Windows itself.
         if (!IsVisible && WindowState == WindowState.Normal && Settings.Current.WindowPlace is { Width: > 0, Height: > 0 } saved)
         {
@@ -93,19 +96,34 @@ public partial class MainWindow : Window
             WindowStartupLocation = WindowStartupLocation.Manual;
             Desktop.Move(this, Placement.Fit(new(saved.Left, saved.Top, saved.Left + saved.Width, saved.Top + saved.Height), Desktop.Monitors()));
             if (saved.Maximized) WindowState = WindowState.Maximized;
+            else target = Desktop.PlaceOf(this);
         }
         bool appears = !IsVisible;
         Show();
         // Back to its former size, which can also be maximized.
         if (WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(this);
-        if (appears) _putAt = CurrentPlace().Place;
+        // The first time after a monitor was disconnected and connected again, showing the window can move it to another
+        // monitor, although it was put in the right place just before. So the place is checked again once it is there, and
+        // once more when Windows and WPF have finished with it.
+        if (appears && target is { } wanted)
+        {
+            PutBack(wanted);
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () => PutBack(wanted));
+        }
+        if (appears) (_putAt, _movedByWindows) = (target ?? CurrentPlace().Place, false);
+    }
+
+    // Moves the shown window to where it belongs, unless it is already there, or hidden or maximized by now.
+    private void PutBack(Area wanted)
+    {
+        if (IsVisible && WindowState == WindowState.Normal && Desktop.PlaceOf(this) != wanted) Desktop.Move(this, wanted);
     }
 
     // Notes the window's place in the settings. If its monitor was missing and the app had to put it somewhere else, the
     // old place is kept until the user moves the window, so it returns there once the monitor is back.
     private void RememberPlace()
     {
-        if (!IsVisible) return;
+        if (!IsVisible || _movedByWindows) return;
         var (place, maximized) = CurrentPlace();
         if (place == _putAt && maximized == Settings.Current.WindowPlace?.Maximized) return;
         Settings.Current.WindowPlace = new(place.Left, place.Top, place.Width, place.Height, maximized);
@@ -120,7 +138,16 @@ public partial class MainWindow : Window
     private IntPtr RememberAfterMove(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         const int moveOrResizeEnded = 0x0232;
-        if (message == moveOrResizeEnded) RememberPlace();
+        // Sent when a monitor is disconnected or connected, or its resolution changes. Without this, closing the window
+        // afterwards would save the place Windows moved it to, and it would not return to its monitor.
+        const int displayChanged = 0x007E;
+        if (message == displayChanged) _movedByWindows = true;
+        // The user moved or resized the window, so this place is wanted again.
+        if (message == moveOrResizeEnded)
+        {
+            _movedByWindows = false;
+            RememberPlace();
+        }
         return IntPtr.Zero;
     }
 
@@ -166,6 +193,7 @@ public partial class MainWindow : Window
             ShowExtension.Visibility = App.ExtensionIsMissing ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        App.ShowPauseAll(PauseAll, _snapshot);
         App.ShowMuteAll(MuteAll, _snapshot);
 
         // The bottom line: a recent message if there is one, otherwise the totals.
@@ -174,7 +202,7 @@ public partial class MainWindow : Window
             : $"{playing} playing" + (muted > 0 ? $"  ·  {muted} muted" : "") + (_snapshot.Profiles > 1 ? $"  ·  {_snapshot.Profiles} Chrome profiles" : ""));
     }
 
-    // Clicks in the list: on a row, on its loudspeaker, on "mute all", and on the button that helps to install the extension.
+    // Clicks in the list: on a row, on its loudspeaker, on "pause all" and "mute all", and on the button that helps to install the extension.
     private void RowClicked(object sender, MouseButtonEventArgs e)
     {
         if (sender is ListBoxItem { DataContext: Row row }) App.GoTo(row.Tab);
@@ -201,6 +229,8 @@ public partial class MainWindow : Window
     {
         if (sender is Button { DataContext: Row row }) App.ToggleMute(row.Tab);
     }
+
+    private void PauseAllClicked(object sender, RoutedEventArgs e) => App.TogglePauseAll();
 
     private void MuteAllClicked(object sender, RoutedEventArgs e) => App.ToggleMuteAll();
 

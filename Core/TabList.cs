@@ -14,10 +14,10 @@ public sealed record MediaControls(bool Previous, bool Next, bool? Liked, bool? 
 // One tab as the extension reported it. QuietSinceUtc is empty while the tab plays.
 // Stays is true if it played long enough to be more than a short sound, so that it is kept while it is paused.
 // Channel, Player, Volume and Picture are only known for YouTube. Player is "playing", "paused" or "muted" (in the page's own
-// player), Volume is the position of its slider (0 to 100), and Picture is a small JPEG picture written as text (Base64).
+// player), PlayerMuted says that the player is muted (also while paused), Volume is the position of its slider (0 to 100), and Picture is a small JPEG picture written as text (Base64).
 public sealed record TabReport(int Id, string Title, string Channel, string Site, string Player, bool Muted, bool Incognito,
     DateTime SinceUtc, DateTime? QuietSinceUtc, bool Stays, int? Volume = null, string Picture = "",
-    MediaControls? Controls = null);
+    MediaControls? Controls = null, bool PlayerMuted = false);
 
 // Everything reported by one Chrome profile. The number tells the profiles apart; Chrome doesn't give their names.
 public sealed record ProfileReport(int Number, IReadOnlyList<TabReport> Tabs);
@@ -27,6 +27,16 @@ public sealed record PlayingTab(int Profile, TabReport Tab, TabState State)
 {
     // Tab numbers are only unique within a profile.
     public string Key => $"{Profile}/{Tab.Id}";
+    // Muted in the page's own player, which is separate from Chrome's mute of the whole tab.
+    public bool PlayerMuted => Tab.PlayerMuted || Tab.Player == "muted";
+    // Muted in either way. Then the row's loudspeaker unmutes instead of muting.
+    public bool Silenced => Tab.Muted || PlayerMuted;
+    // True if the page has a player that the extension can reach, which only YouTube pages have.
+    public bool HasPlayer => Tab.Player != "";
+    // What the row's loudspeaker asks for. It mutes the video itself where it can, so that the page shows it, and the whole
+    // tab elsewhere. Unmuting ends both kinds of mute, so that the video is heard again.
+    public IReadOnlyList<string> MuteRequests => !Silenced ? [HasPlayer ? "muteplayer" : "mute"]
+        : [.. Tab.Muted ? ["unmute"] : Array.Empty<string>(), .. PlayerMuted ? ["unmuteplayer"] : Array.Empty<string>()];
     // What the tab is doing, in words. "Muted site" is Chrome's own name for a muted tab, which tells it from a video that is
     // muted in its player. Chrome only reports silence; for YouTube the reason is known too.
     public string StatusText => State switch
@@ -50,16 +60,30 @@ public sealed record Snapshot(IReadOnlyList<PlayingTab> Tabs, int Profiles, Date
     // How many tabs are playing, muted or quiet.
     public int Count(TabState state) => Tabs.Count(t => t.State == state);
 
-    // True if there are tabs and all of them are muted. Then the "mute all" button brings the sound back instead.
-    public bool AllMuted => Tabs.Count > 0 && Tabs.All(t => t.Tab.Muted);
+    // True if there are tabs and all of them are muted, in either way. Then the "mute all" button brings the sound back instead.
+    public bool AllMuted => Tabs.Count > 0 && Tabs.All(t => t.Silenced);
 
     // The tabs that the "mute all" button acts on: those not muted yet, or, if all are muted, those it muted before
     // ("mutedByButton"). So a tab that the user muted separately stays muted, unless there is nothing else to unmute.
     public IReadOnlyList<PlayingTab> ForMuteAll(IReadOnlySet<string> mutedByButton)
     {
-        if (!AllMuted) return Tabs.Where(t => !t.Tab.Muted).ToList();
+        if (!AllMuted) return Tabs.Where(t => !t.Silenced).ToList();
         var before = Tabs.Where(t => mutedByButton.Contains(t.Key)).ToList();
         return before.Count > 0 ? before : Tabs;
+    }
+
+    // True if there is a YouTube tab and none of them is running. Then the "pause all" button plays again instead. Other
+    // sites don't count, because the extension can't pause them.
+    public bool AllPaused => Tabs.Any(t => t.HasPlayer) && Tabs.All(t => !t.HasPlayer || t.Tab.Player == "paused");
+
+    // The tabs that the "pause all" button acts on: those still running, or, if all are paused, those it paused before
+    // ("pausedByButton"). So a video that the user paused separately stays paused, unless there is nothing else to play.
+    public IReadOnlyList<PlayingTab> ForPauseAll(IReadOnlySet<string> pausedByButton)
+    {
+        var players = Tabs.Where(t => t.HasPlayer).ToList();
+        if (!AllPaused) return players.Where(t => t.Tab.Player != "paused").ToList();
+        var before = players.Where(t => pausedByButton.Contains(t.Key)).ToList();
+        return before.Count > 0 ? before : players;
     }
 
     // Combines all profiles in one list. A tab keeps its place while it plays, because the order is that of starting.
@@ -96,7 +120,7 @@ internal static class Messages
     // The message as the extension writes it. Times are milliseconds since 1970.
     private sealed record TabsMessage(string? Type, List<TabMessage?>? Tabs);
     private sealed record TabMessage(int Id, string? Title, string? Channel, string? Site, string? Player, bool Muted, bool Incognito, double Since, double? QuietSince, bool Stays,
-        double? Volume, string? Picture, MediaControls? Controls);
+        double? Volume, string? Picture, MediaControls? Controls, bool PlayerMuted);
     // Value is only written for requests that need one.
     private sealed record Request(string Do, int Tab, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Value);
 
@@ -109,12 +133,12 @@ internal static class Messages
             if (read is not { Type: "tabs", Tabs: { } tabs }) return null;
             return tabs.OfType<TabMessage>().Select(t => new TabReport(t.Id, OneLine(t.Title), OneLine(t.Channel), OneLine(t.Site), t.Player ?? "",
                 t.Muted, t.Incognito, Time(t.Since), t.QuietSince is { } q ? Time(q) : null, t.Stays,
-                t.Volume is { } v ? (int)Math.Clamp(v, 0, 100) : null, t.Picture ?? "", t.Controls)).ToList();
+                t.Volume is { } v ? (int)Math.Clamp(v, 0, 100) : null, t.Picture ?? "", t.Controls, t.PlayerMuted)).ToList();
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentOutOfRangeException) { return null; }
     }
 
-    // Writes a request to the extension: "show", "mute" or "unmute" a tab, set its "volume" to a value from 0 to 100, or
+    // Writes a request to the extension: "show", "mute" or "unmute" a tab, "muteplayer" or "unmuteplayer" (the page's own mute), set its "volume" to a value from 0 to 100, or
     // "play", "pause", "previous", "next", "like", "unlike", "shuffle" or "unshuffle" in a YouTube tab.
     public static byte[] Write(string what, int tab, int? value = null) => JsonSerializer.SerializeToUtf8Bytes(new Request(what, tab, value), Format);
 

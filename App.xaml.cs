@@ -43,6 +43,8 @@ public partial class App : Application
     private Snapshot _snapshot = Snapshot.Empty;
     // The tabs muted by the "mute all" button, so that a second click unmutes only those.
     private readonly HashSet<string> _mutedByButton = [];
+    // The same for the videos paused by the "pause all" button.
+    private readonly HashSet<string> _pausedByButton = [];
     private bool _chromeIsRunning;
     // When the connection was lost or the app started. An installed extension usually connects within two seconds.
     private long _unconnectedSince = Environment.TickCount64;
@@ -238,17 +240,20 @@ public partial class App : Application
         else if (Settings.Current.CollapseAfterSwitch && _window!.IsVisible) Collapse();
     }
 
-    // Mutes a tab or lets it be heard again. The list changes when Chrome confirms it, a moment later.
+    // Mutes a video or tab, or lets it be heard again. The list changes when Chrome confirms it, a moment later.
     public async void ToggleMute(PlayingTab tab)
     {
         // From now on this is the user's own choice for this tab.
         _mutedByButton.Remove(tab.Key);
-        if (!await _bridge.AskAsync(tab.Profile, tab.Tab.Muted ? "unmute" : "mute", tab.Tab.Id)) SayDisconnected();
+        foreach (var what in tab.MuteRequests)
+            if (!await _bridge.AskAsync(tab.Profile, what, tab.Tab.Id)) { SayDisconnected(); return; }
     }
 
     // Asks a YouTube tab to "play", "pause", "previous", "next", "like", "unlike", "shuffle" or "unshuffle". The answer is the tab's next report.
     public async void Control(PlayingTab tab, string what)
     {
+        // Playing or pausing one video is the user's own choice for it.
+        if (what is "play" or "pause") _pausedByButton.Remove(tab.Key);
         if (!await _bridge.AskAsync(tab.Profile, what, tab.Tab.Id)) SayDisconnected();
     }
 
@@ -284,8 +289,34 @@ public partial class App : Application
         var tabs = _snapshot.ForMuteAll(_mutedByButton);
         if (mute) _mutedByButton.UnionWith(tabs.Select(t => t.Key));
         else _mutedByButton.Clear();
-        bool[] answered = await Task.WhenAll(tabs.Select(t => _bridge.AskAsync(t.Profile, mute ? "mute" : "unmute", t.Tab.Id)));
+        // Each tab is muted or unmuted as by its own row's loudspeaker, so that YouTube pages show it. All these tabs are
+        // either not muted yet or muted already, so the requests of a tab always go in the wanted direction.
+        bool[] answered = await Task.WhenAll(tabs.SelectMany(t => t.MuteRequests.Select(what => _bridge.AskAsync(t.Profile, what, t.Tab.Id))));
         if (answered.Contains(false)) SayDisconnected();
+    }
+
+    // Pauses every YouTube video in the list. If all are paused already, it plays again those it paused before.
+    public async void TogglePauseAll()
+    {
+        bool pause = !_snapshot.AllPaused;
+        var tabs = _snapshot.ForPauseAll(_pausedByButton);
+        if (pause) _pausedByButton.UnionWith(tabs.Select(t => t.Key));
+        else _pausedByButton.Clear();
+        bool[] answered = await Task.WhenAll(tabs.Select(t => _bridge.AskAsync(t.Profile, pause ? "pause" : "play", t.Tab.Id)));
+        if (answered.Contains(false)) SayDisconnected();
+    }
+
+    // Gives a "pause all" button the icon and explanation for the current list. Without any YouTube tab it is greyed out, and without any tabs hidden.
+    public static void ShowPauseAll(Button button, Snapshot snapshot)
+    {
+        button.Visibility = snapshot.Tabs.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        button.IsEnabled = snapshot.Tabs.Any(t => t.HasPlayer);
+        // A play sign while everything is paused, otherwise a pause sign.
+        button.Content = snapshot.AllPaused ? "\uE768" : "\uE769";
+        string tip = !button.IsEnabled ? "No YouTube videos to pause"
+            : snapshot.AllPaused ? "Play the paused YouTube videos" : "Pause all YouTube videos (other sites keep playing)";
+        button.ToolTip = tip;
+        AutomationProperties.SetName(button, tip);
     }
 
     // Gives a "mute all" button the icon and explanation for the current list. Without any tabs it is hidden.

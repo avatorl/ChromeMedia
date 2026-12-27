@@ -1,6 +1,7 @@
 // The narrow strip shown when the window is collapsed. Click it to expand; drag it to move it along the top edge of any
 // monitor; drag one of its ends to change its width. It shows how many tabs are playing, and the title if there is only one.
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -78,6 +79,7 @@ public partial class StripWindow : Window
         Fill(Quiet, QuietDot, QuietCount, Tone.Quiet, quiet);
         Fill(Paused, PausedDot, PausedCount, Tone.Quiet, paused);
         App.ShowMuteAll(MuteAll, _snapshot);
+        App.ShowPauseAll(PauseAll, _snapshot);
         Divider.Visibility = ShowIf(playing + muted + quiet + paused > 0);
         Now.Text = text;
         Now.ToolTip = tip;
@@ -99,7 +101,12 @@ public partial class StripWindow : Window
     // land on it and undo the first, so clicks are ignored for half a second.
     private bool JustAppeared => Environment.TickCount64 - _appearedAt < 500;
 
-    // The loudspeaker at the right end.
+    // The pause and loudspeaker buttons at the right end.
+    private void PauseAllClicked(object sender, RoutedEventArgs e)
+    {
+        if (!JustAppeared) App.TogglePauseAll();
+    }
+
     private void MuteAllClicked(object sender, RoutedEventArgs e)
     {
         if (!JustAppeared) App.ToggleMuteAll();
@@ -212,13 +219,45 @@ public partial class StripWindow : Window
     // own "SizeChanged" comes too early: the old width would be used, and a growing strip would stick out of the screen.
     private IntPtr FollowSize(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        const int moved = 0x0003, resized = 0x0005;
+        const int moved = 0x0003, resized = 0x0005, displayChanged = 0x007E, scalingChanged = 0x02E0;
+        if (message is displayChanged or scalingChanged) RedrawSoon();
         // Something else can move the strip too: Windows pushes windows out of the band while monitors disconnect and
         // return, for example after standby. Such a move is undone. The strip's own moves end here without a change.
         // Moved right after this message, because Windows is still busy with the window.
         if (message is moved or resized) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Send, StayInPlace);
         return IntPtr.Zero;
     }
+
+    // Waits until the monitors have settled after a change before the strip is drawn afresh.
+    private System.Windows.Threading.DispatcherTimer? _redraw;
+
+    // After a monitor was disconnected and connected again, the strip can keep a picture made for the other monitor:
+    // parts of it are missing, or it is stretched with too large text, although its size is right. Hiding the window for
+    // a moment makes it draw everything again. Each further change restarts the wait, so this happens once.
+    private void RedrawSoon()
+    {
+        if (_redraw == null)
+        {
+            _redraw = new() { Interval = TimeSpan.FromSeconds(2) };
+            _redraw.Tick += async (_, _) =>
+            {
+                _redraw.Stop();
+                if (!IsVisible) return;
+                const int hide = 0, showWithoutFocus = 8;
+                IntPtr window = new WindowInteropHelper(this).Handle;
+                ShowWindow(window, hide);
+                await Task.Delay(200);
+                // The app may have hidden the strip meanwhile; then it stays hidden.
+                if (IsVisible) ShowWindow(window, showWithoutFocus);
+                StayInPlace();
+            };
+        }
+        _redraw.Stop();
+        _redraw.Start();
+    }
+
+    // Asks Windows to hide or show a window, without WPF treating the strip as closed or reopened.
+    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int how);
 
     // Puts the strip where the user left it, against the top edge of that monitor. It moves aside only as far and as long
     // as needed: when it is too wide for that place, or while the monitor is disconnected.
