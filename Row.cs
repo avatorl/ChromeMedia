@@ -14,11 +14,10 @@ public sealed class Row(string key) : INotifyPropertyChanged
     public string Key { get; } = key;
     public PlayingTab Tab { get; private set; } = null!;
 
-    // The texts of the row, its tooltip, and what a screen reader says.
+    // The texts of the row, and what a screen reader says.
     public string Title { get; private set; } = "";
     public string Detail { get; private set; } = "";
     public string Status { get; private set; } = "";
-    public string Tip { get; private set; } = "";
     public string Spoken => $"{Title}, {Status}, {Detail}";
 
     // A sign for the kind of site, from Windows' own icon font: a music note for YouTube Music, a TV for YouTube and a
@@ -43,6 +42,7 @@ public sealed class Row(string key) : INotifyPropertyChanged
 
     // The volume slider, from 0 to 100. Only YouTube players have one. Setting it means that the user moved it.
     public bool HasVolume => Tab.Tab.Volume != null;
+    public Visibility VolumeVisibility => Shown(HasVolume);
     public string VolumeTip => $"Volume: {_volume}%";
     public double Volume
     {
@@ -60,11 +60,31 @@ public sealed class Row(string key) : INotifyPropertyChanged
         }
     }
 
+    // The buttons for a YouTube player. A button the page doesn't have keeps its place but can't be seen, so that the others
+    // don't move. Play and pause share a button, and so do like and unlike, and shuffle on and off.
+    public bool HasControls => Tab.Tab.Controls != null;
+    public Visibility PreviousVisibility => Shown(Tab.Tab.Controls?.Previous == true);
+    public Visibility NextVisibility => Shown(Tab.Tab.Controls?.Next == true);
+    public Visibility LikeVisibility => Shown(Tab.Tab.Controls?.Liked != null);
+    private static Visibility Shown(bool there) => there ? Visibility.Visible : Visibility.Hidden;
+    public Visibility ShuffleVisibility => Shown(Tab.Tab.Controls?.Shuffled != null);
+    public bool Shuffled => Tab.Tab.Controls?.Shuffled == true;
+    public string ShuffleTip => Shuffled ? "Shuffle is on. Click to switch it off" : "Shuffle";
+    public bool Paused => Tab.Tab.Player == "paused";
+    public bool Liked => Tab.Tab.Controls?.Liked == true;
+    public string PlayIcon => Paused ? "\uE768" : "\uE769";
+    public string PlayTip => Paused ? "Play" : "Pause";
+    public string LikeTip => Liked ? "You like this. Click to remove your like" : "Like";
+
     // The key that goes to this tab ("1" to "9", then "0"), or nothing for later ones.
     public string Number { get; private set; } = "";
     public Visibility NumberVisibility => Number == "" ? Visibility.Collapsed : Visibility.Visible;
 
-    // The colour of the triangle and of the status text.
+    // A paused tab has a pause icon instead of the triangle.
+    public Visibility PauseVisibility => Tab.State == TabState.Paused ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility TriangleVisibility => Tab.State == TabState.Paused ? Visibility.Collapsed : Visibility.Visible;
+
+    // The colour of the triangle or pause icon, and of the status text.
     public Brush Dot { get; private set; } = Brushes.Transparent;
     public Brush Ink { get; private set; } = Brushes.Transparent;
 
@@ -101,7 +121,6 @@ public sealed class Row(string key) : INotifyPropertyChanged
             tab.Tab.Incognito ? "Incognito" : "",
             showProfile ? $"Chrome profile {tab.Profile}" : "",
         }.Where(part => part != ""));
-        Tip = $"{Title}\n{Detail}\nClick to go to this tab" + (number != "" ? $" (or press {number})" : "");
         PropertyChanged?.Invoke(this, new(string.Empty));
     }
 

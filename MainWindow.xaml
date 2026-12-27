@@ -31,6 +31,10 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- The small buttons of a YouTube row. Not focusable, so that a click leaves the keyboard in the list. -->
+        <Style x:Key="MediaButton" TargetType="Button" BasedOn="{StaticResource BarButton}">
+            <Setter Property="Width" Value="28" /><Setter Property="Height" Value="24" /><Setter Property="Focusable" Value="False" />
+        </Style>
         <!-- "One of these" choices, drawn as buttons of which one stays pressed -->
         <Style x:Key="Choice" TargetType="RadioButton">
             <Setter Property="Foreground" Value="{DynamicResource Text}" /><Setter Property="Margin" Value="0,0,6,0" />
@@ -181,14 +185,13 @@
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem">
                             <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
-                            <Setter Property="ToolTip" Value="{Binding Tip}" />
                             <Setter Property="Cursor" Value="Hand" />
                             <!-- Not the "Preview" event: that would also react to a click on the mute button within the row. -->
                             <EventSetter Event="MouseLeftButtonUp" Handler="RowClicked" />
                             <Setter Property="Template">
                                 <Setter.Value>
                                     <ControlTemplate TargetType="ListBoxItem">
-                                        <Border x:Name="Back" Background="Transparent" CornerRadius="6" Padding="10,6" Margin="0,6,0,0">
+                                        <Border x:Name="Back" Background="Transparent" CornerRadius="6" Padding="10,10" Margin="0,6,0,0">
                                             <ContentPresenter />
                                         </Border>
                                         <ControlTemplate.Triggers>
@@ -211,7 +214,8 @@
                                         MinWidth="28" Padding="6,3" Margin="0,0,12,0" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Number}" FontWeight="SemiBold" TextAlignment="Center" />
                                 </Border>
-                                <Polygon Grid.RowSpan="2" Grid.Column="1" Points="0,0 0,13 12,6.5" Fill="{Binding Dot}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                <Polygon Grid.RowSpan="2" Grid.Column="1" Points="0,0 0,13 12,6.5" Fill="{Binding Dot}" Visibility="{Binding TriangleVisibility}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                <Path Grid.RowSpan="2" Grid.Column="1" Data="M1,0 H4.5 V13 H1 Z M7.5,0 H11 V13 H7.5 Z" Fill="{Binding Dot}" Visibility="{Binding PauseVisibility}" HorizontalAlignment="Left" VerticalAlignment="Center" />
                                 <!-- The cover picture of a YouTube tab, otherwise an icon for the kind of site. All rows have the same place for it, so the titles line up. -->
                                 <Border Grid.RowSpan="2" Grid.Column="2" Width="{DynamicResource PictureWidth}" Height="{DynamicResource PictureHeight}" CornerRadius="4"
                                         Background="{DynamicResource Badge}" Margin="0,0,12,0" VerticalAlignment="Center">
@@ -223,15 +227,20 @@
                                 </Border>
                                 <TextBlock Grid.Column="3" Text="{Binding Title}" FontSize="{DynamicResource SizeTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Grid.Row="1" Grid.Column="3" Text="{Binding Detail}" Foreground="{DynamicResource Muted}" FontSize="{DynamicResource SizeSmall}" TextTrimming="CharacterEllipsis" />
-                                <!-- The volume of a YouTube player. Shown only while the mouse is on the row; then a long title gets shorter and nothing else moves.
-                                     Not focusable, for the same reason as the button below. -->
-                                <Slider Grid.RowSpan="2" Grid.Column="4" Width="110" Margin="14,0,0,0" VerticalAlignment="Center" Focusable="False"
-                                        Maximum="100" LargeChange="10" TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" Value="{Binding Volume}"
-                                        ToolTip="{Binding VolumeTip}" AutomationProperties.Name="Volume" MouseLeftButtonUp="VolumeReleased">
-                                    <Slider.Style>
-                                        <Style TargetType="Slider">
+                                <!-- The buttons and volume of a YouTube player. Shown only while the mouse is on the row; then a long title gets shorter
+                                     and nothing else moves. Not focusable, for the same reason as the mute button below. -->
+                                <StackPanel Grid.RowSpan="2" Grid.Column="4" Width="140" Margin="14,0,0,0" VerticalAlignment="Center" Background="Transparent" MouseLeftButtonUp="ControlsReleased">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
                                             <Setter Property="Visibility" Value="Collapsed" />
                                             <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding HasControls}" Value="True" />
+                                                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </MultiDataTrigger>
                                                 <MultiDataTrigger>
                                                     <MultiDataTrigger.Conditions>
                                                         <Condition Binding="{Binding HasVolume}" Value="True" />
@@ -241,9 +250,43 @@
                                                 </MultiDataTrigger>
                                             </Style.Triggers>
                                         </Style>
-                                    </Slider.Style>
-                                </Slider>
-                                <TextBlock Grid.RowSpan="2" Grid.Column="5" Text="{Binding Status}" Foreground="{Binding Ink}" FontSize="{DynamicResource SizeSmall}" FontWeight="SemiBold" Margin="14,0,6,0" VerticalAlignment="Center" />
+                                    </StackPanel.Style>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <!-- YouTube Music only. Highlighted while shuffle is on. -->
+                                        <Border CornerRadius="5" Visibility="{Binding ShuffleVisibility}">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Shuffled}" Value="True"><Setter Property="Background" Value="{DynamicResource Accent}" /></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <Button Style="{StaticResource MediaButton}" Content="&#xE8B1;" ToolTip="{Binding ShuffleTip}" AutomationProperties.Name="{Binding ShuffleTip}" Click="ShuffleClicked" />
+                                        </Border>
+                                        <Button Style="{StaticResource MediaButton}" Content="&#xE892;" Visibility="{Binding PreviousVisibility}" ToolTip="Previous" AutomationProperties.Name="Previous" Click="PreviousClicked" />
+                                        <Button Style="{StaticResource MediaButton}" Content="{Binding PlayIcon}" ToolTip="{Binding PlayTip}" AutomationProperties.Name="{Binding PlayTip}" Click="PlayClicked" />
+                                        <Button Style="{StaticResource MediaButton}" Content="&#xE893;" Visibility="{Binding NextVisibility}" ToolTip="Next" AutomationProperties.Name="Next" Click="NextClicked" />
+                                        <!-- A video that is liked already has a filled background. -->
+                                        <Border CornerRadius="5" Visibility="{Binding LikeVisibility}">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Liked}" Value="True"><Setter Property="Background" Value="{DynamicResource Accent}" /></DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <Button Style="{StaticResource MediaButton}" Content="&#xE8E1;" ToolTip="{Binding LikeTip}" AutomationProperties.Name="{Binding LikeTip}" Click="LikeClicked" />
+                                        </Border>
+                                    </StackPanel>
+                                    <Slider Margin="0,8,0,0" Focusable="False" Maximum="100" LargeChange="10" TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" Value="{Binding Volume}"
+                                            Visibility="{Binding VolumeVisibility}" ToolTip="{Binding VolumeTip}" AutomationProperties.Name="Volume" />
+                                </StackPanel>
+                                <!-- The status. The unseen longest one keeps this place equally wide in every row and at every text size, so that the
+                                     buttons before it don't move when the status changes. -->
+                                <Grid Grid.RowSpan="2" Grid.Column="5" Margin="14,0,6,0" VerticalAlignment="Center">
+                                    <TextBlock Text="Muted in player" Visibility="Hidden" FontSize="{DynamicResource SizeSmall}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Status}" Foreground="{Binding Ink}" FontSize="{DynamicResource SizeSmall}" FontWeight="SemiBold" />
+                                </Grid>
                                 <!-- Focusable is off so that a click leaves the keyboard in the list, where M does the same. -->
                                 <Button Grid.RowSpan="2" Grid.Column="6" Style="{StaticResource BarButton}" Content="{Binding MuteIcon}" ToolTip="{Binding MuteTip}" AutomationProperties.Name="{Binding MuteTip}"
                                         Focusable="False" VerticalAlignment="Center" Click="MuteClicked" />

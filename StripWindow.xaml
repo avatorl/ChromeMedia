@@ -26,18 +26,27 @@
             <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Thumb"><Border Background="Transparent" /></ControlTemplate></Setter.Value></Setter>
             <EventSetter Event="DragStarted" Handler="EndPressed" /><EventSetter Event="DragDelta" Handler="EndMoved" /><EventSetter Event="DragCompleted" Handler="EndReleased" />
         </Style>
+        <!-- A part of the strip that lights up under the mouse, to show what a click will hit. -->
+        <Style x:Key="Part" TargetType="Border">
+            <Setter Property="Background" Value="Transparent" />
+            <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource Hover}" /></Trigger></Style.Triggers>
+        </Style>
     </Window.Resources>
     <!-- The strip has the width the user chose (see SetWidth). Only the triangles that are needed are there, and the text
          gets the rest. So the strip never changes its width by itself. -->
     <Grid x:Name="Bar" Background="{DynamicResource Tint}" Height="{DynamicResource StripHeight}">
         <Border Background="{DynamicResource Gloss}" IsHitTestVisible="False" />
-        <DockPanel Margin="14,0,0,0">
-            <!-- Mutes all tabs. Hidden while the list is empty. -->
-            <Button x:Name="MuteAll" DockPanel.Dock="Right" Visibility="Collapsed" Click="MuteAllClicked" Focusable="False" Margin="0,3,8,3">
+        <DockPanel>
+            <!-- Mutes all tabs. Hidden while the list is empty. It is a part of its own: it has a line before it and lights up
+                 from the top of the strip to the bottom, separately from the rest of the strip. -->
+            <Button x:Name="MuteAll" DockPanel.Dock="Right" Visibility="Collapsed" Click="MuteAllClicked" Focusable="False">
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Back" Background="Transparent" CornerRadius="5" Padding="7,0">
-                            <TextBlock Text="{TemplateBinding Content}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="{DynamicResource SizeSmall}" Foreground="{DynamicResource Text}" VerticalAlignment="Center" />
+                        <Border x:Name="Back" Background="Transparent">
+                            <StackPanel Orientation="Horizontal">
+                                <Border Width="1" Background="{DynamicResource Line}" Margin="0,7,0,7" />
+                                <TextBlock Text="{TemplateBinding Content}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="{DynamicResource SizeSmall}" Foreground="{DynamicResource Text}" VerticalAlignment="Center" Margin="14,0,16,0" />
+                            </StackPanel>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Back" Property="Background" Value="{DynamicResource Hover}" /></Trigger>
@@ -45,21 +54,30 @@
                     </ControlTemplate>
                 </Button.Template>
             </Button>
-            <!-- A music note tells this strip from the one of the user's other app. It has no colour, because colour means status. -->
-            <TextBlock Text="&#xEC4F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="{DynamicResource SizeTitle}" VerticalAlignment="Center" ToolTip="ChromeMedia" />
-            <Border Width="1" Background="{DynamicResource Line}" Margin="12,7,12,7" />
-            <StackPanel x:Name="Playing" Style="{StaticResource Item}" ToolTip="Tabs playing sound">
-                <Polygon x:Name="PlayingDot" /><TextBlock x:Name="PlayingCount" Style="{StaticResource Count}" />
-            </StackPanel>
-            <StackPanel x:Name="Muted" Style="{StaticResource Item}" ToolTip="Muted tabs">
-                <Polygon x:Name="MutedDot" /><TextBlock x:Name="MutedCount" Style="{StaticResource Count}" />
-            </StackPanel>
-            <StackPanel x:Name="Quiet" Style="{StaticResource Item}" ToolTip="Tabs that are paused, muted in the player or quiet">
-                <Polygon x:Name="QuietDot" /><TextBlock x:Name="QuietCount" Style="{StaticResource Count}" />
-            </StackPanel>
-            <Border x:Name="Divider" Width="1" Background="{DynamicResource Line}" Margin="0,7,12,7" />
-            <TextBlock x:Name="Now" FontSize="{DynamicResource SizeSmall}" Foreground="{DynamicResource Muted}"
-                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,14,0" />
+            <!-- Everything else: a click opens the window. -->
+            <Border Style="{StaticResource Part}" Padding="14,0,0,0">
+                <DockPanel>
+                    <!-- A music note tells this strip from the one of the user's other app. It has no colour, because colour means status. -->
+                    <TextBlock Text="&#xEC4F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="{DynamicResource SizeTitle}" VerticalAlignment="Center" ToolTip="ChromeMedia" />
+                    <Border Width="1" Background="{DynamicResource Line}" Margin="12,7,12,7" />
+                    <StackPanel x:Name="Playing" Style="{StaticResource Item}" ToolTip="Tabs playing sound">
+                        <Polygon x:Name="PlayingDot" /><TextBlock x:Name="PlayingCount" Style="{StaticResource Count}" />
+                    </StackPanel>
+                    <StackPanel x:Name="Muted" Style="{StaticResource Item}" ToolTip="Muted tabs">
+                        <Polygon x:Name="MutedDot" /><TextBlock x:Name="MutedCount" Style="{StaticResource Count}" />
+                    </StackPanel>
+                    <StackPanel x:Name="Quiet" Style="{StaticResource Item}" ToolTip="Tabs that are muted in the player or quiet">
+                        <Polygon x:Name="QuietDot" /><TextBlock x:Name="QuietCount" Style="{StaticResource Count}" />
+                    </StackPanel>
+                    <!-- Two vertical bars instead of a triangle. -->
+                    <StackPanel x:Name="Paused" Style="{StaticResource Item}" ToolTip="Paused tabs">
+                        <Path x:Name="PausedDot" Data="M1,0 H4.5 V13 H1 Z M7.5,0 H11 V13 H7.5 Z" VerticalAlignment="Center" Margin="0,0,6,0" /><TextBlock x:Name="PausedCount" Style="{StaticResource Count}" />
+                    </StackPanel>
+                    <Border x:Name="Divider" Width="1" Background="{DynamicResource Line}" Margin="0,7,12,7" />
+                    <TextBlock x:Name="Now" FontSize="{DynamicResource SizeSmall}" Foreground="{DynamicResource Muted}"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,14,0" />
+                </DockPanel>
+            </Border>
         </DockPanel>
         <!-- The two ends, which change the width when they are dragged. Invisible, apart from the mouse pointer. -->
         <Thumb x:Name="LeftEnd" Style="{StaticResource End}" HorizontalAlignment="Left" />

@@ -246,6 +246,12 @@ public partial class App : Application
         if (!await _bridge.AskAsync(tab.Profile, tab.Tab.Muted ? "unmute" : "mute", tab.Tab.Id)) SayDisconnected();
     }
 
+    // Asks a YouTube tab to "play", "pause", "previous", "next", "like", "unlike", "shuffle" or "unshuffle". The answer is the tab's next report.
+    public async void Control(PlayingTab tab, string what)
+    {
+        if (!await _bridge.AskAsync(tab.Profile, what, tab.Tab.Id)) SayDisconnected();
+    }
+
     // The volume last chosen for a tab and not sent yet. While a tab is in here, a round of SetVolume is busy with it.
     private readonly Dictionary<string, int?> _volumes = [];
 

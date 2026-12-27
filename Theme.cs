@@ -60,8 +60,8 @@ public static class Theme
         r["SizeBody"] = settings.FontSize;
         r["SizeSmall"] = settings.FontSize - 2;
         // The place for a cover picture in a row: about as high as its two lines of text, and as wide as a video (16:9).
-        r["PictureHeight"] = Math.Round(settings.FontSize * 2.6);
-        r["PictureWidth"] = Math.Round(settings.FontSize * 2.6 * 16 / 9);
+        r["PictureHeight"] = Math.Round(settings.FontSize * 4.8);
+        r["PictureWidth"] = Math.Round(settings.FontSize * 4.8 * 16 / 9);
         r["StripHeight"] = settings.FontSize * 2;
     }
 

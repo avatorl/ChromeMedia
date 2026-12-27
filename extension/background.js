@@ -1,5 +1,5 @@
 // The whole extension: tells the ChromeMedia app which tabs are playing sound, and does what the app asks
-// (go to a tab, mute it, unmute it, change the volume of a YouTube player). It talks to the small relay program on this PC.
+// (go to a tab, mute it, unmute it, and in YouTube tabs change the volume, play, pause, skip, shuffle or like). It talks to the small relay program on this PC.
 // Its only requests to the internet fetch the cover pictures of YouTube tabs from Google's picture servers.
 
 // The name under which the app registers its relay program with Chrome.
@@ -19,12 +19,12 @@ let reportWaiting = false;
 // when it went quiet (null while it plays), and its site.
 const heard = new Map();
 // What is known about YouTube tabs: tab number -> channel, address of the cover picture, whether the player is paused or
-// muted, and the position of its volume slider (0 to 100, or null if unknown).
+// muted, which buttons the page has, and the position of its volume slider (0 to 100, or null if unknown).
 const players = new Map();
 // The cover pictures of the tabs in the list: address -> the small picture as text, or "" while it is missing.
 const pictures = new Map();
-// The height of the pictures sent to the app. Twice the size on a normal screen, so they are sharp on fine ones too.
-const PICTURE_HEIGHT = 96;
+// The height of the pictures sent to the app. More than twice the size on a normal screen, so they are sharp on fine ones too.
+const PICTURE_HEIGHT = 144;
 // The pages in which youtube.js may run, as in manifest.json.
 const YOUTUBE = ["https://www.youtube.com/*", "https://music.youtube.com/*"];
 
@@ -101,6 +101,7 @@ async function listTabs() {
       channel: (notes?.channel ?? "").toWellFormed(),
       player: notes?.player ?? "",
       volume: notes?.volume ?? null,
+      controls: notes?.controls ?? null,
       picture: pictures.get(cover) ?? "",
       muted,
       incognito: tab.incognito,
@@ -217,6 +218,10 @@ async function obey(message) {
       case "mute": await chrome.tabs.update(message.tab, { muted: true }); break;
       case "unmute": await chrome.tabs.update(message.tab, { muted: false }); break;
       case "volume": await volumeOf(message.tab, Math.min(100, Math.max(0, Math.round(message.value)))); break;
+      // These are buttons of the YouTube page, so youtube.js does them.
+      case "play": case "pause": case "previous": case "next": case "like": case "unlike": case "shuffle": case "unshuffle":
+        await chrome.tabs.sendMessage(message.tab, { type: "do", what: message.do });
+        break;
     }
   } catch {
     // The tab was closed a moment ago. A fresh list removes it from the app too.
@@ -228,7 +233,7 @@ async function obey(message) {
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (message.type !== "player" || !sender.tab) return;
   const id = sender.tab.id;
-  players.set(id, { channel: message.channel, player: message.player, picture: message.picture ?? "", volume: players.get(id)?.volume ?? null });
+  players.set(id, { channel: message.channel, player: message.player, picture: message.picture ?? "", controls: message.controls ?? null, volume: players.get(id)?.volume ?? null });
   if (heard.has(id) || message.player === "muted") report();
   // The page may be closing or showing an error. Then the volume just stays unknown.
   volumeOf(id).catch(() => {});

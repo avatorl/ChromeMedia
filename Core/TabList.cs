@@ -4,14 +4,20 @@ using System.Text.Json.Serialization;
 
 namespace ChromeMedia.Core;
 
-public enum TabState { Playing, Muted, Quiet }
+// Paused is only known for YouTube. Quiet means that nothing can be heard for another reason, or that the reason is unknown.
+public enum TabState { Playing, Paused, Muted, Quiet }
+
+// The buttons a YouTube page offers. Liked is empty if there is nothing to like, and Shuffled if the page has no
+// shuffle button (only YouTube Music has one).
+public sealed record MediaControls(bool Previous, bool Next, bool? Liked, bool? Shuffled = null);
 
 // One tab as the extension reported it. QuietSinceUtc is empty while the tab plays.
 // Stays is true if it played long enough to be more than a short sound, so that it is kept while it is paused.
 // Channel, Player, Volume and Picture are only known for YouTube. Player is "playing", "paused" or "muted" (in the page's own
 // player), Volume is the position of its slider (0 to 100), and Picture is a small JPEG picture written as text (Base64).
 public sealed record TabReport(int Id, string Title, string Channel, string Site, string Player, bool Muted, bool Incognito,
-    DateTime SinceUtc, DateTime? QuietSinceUtc, bool Stays, int? Volume = null, string Picture = "");
+    DateTime SinceUtc, DateTime? QuietSinceUtc, bool Stays, int? Volume = null, string Picture = "",
+    MediaControls? Controls = null);
 
 // Everything reported by one Chrome profile. The number tells the profiles apart; Chrome doesn't give their names.
 public sealed record ProfileReport(int Number, IReadOnlyList<TabReport> Tabs);
@@ -23,11 +29,12 @@ public sealed record PlayingTab(int Profile, TabReport Tab, TabState State)
     public string Key => $"{Profile}/{Tab.Id}";
     // What the tab is doing, in words. "Muted site" is Chrome's own name for a muted tab, which tells it from a video that is
     // muted in its player. Chrome only reports silence; for YouTube the reason is known too.
-    public string StatusText => State == TabState.Playing ? "Playing" : State == TabState.Muted ? "Muted site" : Tab.Player switch
+    public string StatusText => State switch
     {
-        "paused" => "Paused",
-        "muted" => "Muted in player",
-        _ => "Quiet",
+        TabState.Playing => "Playing",
+        TabState.Paused => "Paused",
+        TabState.Muted => "Muted site",
+        _ => Tab.Player == "muted" ? "Muted in player" : "Quiet",
     };
 
     // The parts in the order chosen by the user: title, channel, site. Unknown parts are left out.
@@ -70,8 +77,11 @@ public sealed record Snapshot(IReadOnlyList<PlayingTab> Tabs, int Profiles, Date
                     if (leaves <= nowUtc) continue;
                     if (next == null || leaves < next) next = leaves;
                 }
-                // A muted tab is shown as muted, whether it is also paused or not.
-                tabs.Add(new(profile.Number, tab, tab.Muted ? TabState.Muted : tab.QuietSinceUtc != null ? TabState.Quiet : TabState.Playing));
+                // Paused comes first, also if the tab or the player is muted too (chosen by the user).
+                var state = tab is { Player: "paused", QuietSinceUtc: not null } ? TabState.Paused
+                    : tab.Muted ? TabState.Muted
+                    : tab.QuietSinceUtc != null ? TabState.Quiet : TabState.Playing;
+                tabs.Add(new(profile.Number, tab, state));
             }
         tabs.Sort((a, b) => (a.Tab.SinceUtc, a.Profile, a.Tab.Id).CompareTo((b.Tab.SinceUtc, b.Profile, b.Tab.Id)));
         return new(tabs, profiles.Count, next);
@@ -86,7 +96,7 @@ internal static class Messages
     // The message as the extension writes it. Times are milliseconds since 1970.
     private sealed record TabsMessage(string? Type, List<TabMessage?>? Tabs);
     private sealed record TabMessage(int Id, string? Title, string? Channel, string? Site, string? Player, bool Muted, bool Incognito, double Since, double? QuietSince, bool Stays,
-        double? Volume, string? Picture);
+        double? Volume, string? Picture, MediaControls? Controls);
     // Value is only written for requests that need one.
     private sealed record Request(string Do, int Tab, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Value);
 
@@ -99,12 +109,13 @@ internal static class Messages
             if (read is not { Type: "tabs", Tabs: { } tabs }) return null;
             return tabs.OfType<TabMessage>().Select(t => new TabReport(t.Id, OneLine(t.Title), OneLine(t.Channel), OneLine(t.Site), t.Player ?? "",
                 t.Muted, t.Incognito, Time(t.Since), t.QuietSince is { } q ? Time(q) : null, t.Stays,
-                t.Volume is { } v ? (int)Math.Clamp(v, 0, 100) : null, t.Picture ?? "")).ToList();
+                t.Volume is { } v ? (int)Math.Clamp(v, 0, 100) : null, t.Picture ?? "", t.Controls)).ToList();
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentOutOfRangeException) { return null; }
     }
 
-    // Writes a request to the extension: "show", "mute" or "unmute" a tab, or set its "volume" to a value from 0 to 100.
+    // Writes a request to the extension: "show", "mute" or "unmute" a tab, set its "volume" to a value from 0 to 100, or
+    // "play", "pause", "previous", "next", "like", "unlike", "shuffle" or "unshuffle" in a YouTube tab.
     public static byte[] Write(string what, int tab, int? value = null) => JsonSerializer.SerializeToUtf8Bytes(new Request(what, tab, value), Format);
 
     // Turns the browser's way of writing a time into .NET's.

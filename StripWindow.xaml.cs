@@ -56,7 +56,7 @@ public partial class StripWindow : Window
     public void Refresh()
     {
         SetWidth();
-        int playing = _snapshot.Count(TabState.Playing), muted = _snapshot.Count(TabState.Muted), quiet = _snapshot.Count(TabState.Quiet);
+        int playing = _snapshot.Count(TabState.Playing), muted = _snapshot.Count(TabState.Muted), quiet = _snapshot.Count(TabState.Quiet), paused = _snapshot.Count(TabState.Paused);
         // Mention what matters most: a message, then playing tabs, then muted ones.
         // A title is only shown if it is the only one of its kind; naming one of several would be arbitrary.
         var mention = playing > 0 ? _snapshot.Tabs.Where(t => t.State == TabState.Playing).ToList()
@@ -69,21 +69,22 @@ public partial class StripWindow : Window
         // Pointing at the text shows it in full, or all titles if it only says how many there are.
         string tip = App.Message == null && mention.Count > 1 ? string.Join("\n", mention.Select(t => t.FullName)) : text;
 
-        var now = (playing, muted, quiet, text, tip, Theme.IsDark);
+        var now = (playing, muted, quiet, paused, text, tip, Theme.IsDark);
         if (now.Equals(_shown)) return;
         _shown = now;
 
         Fill(Playing, PlayingDot, PlayingCount, Tone.Playing, playing);
         Fill(Muted, MutedDot, MutedCount, Tone.Muted, muted);
         Fill(Quiet, QuietDot, QuietCount, Tone.Quiet, quiet);
+        Fill(Paused, PausedDot, PausedCount, Tone.Quiet, paused);
         App.ShowMuteAll(MuteAll, _snapshot);
-        Divider.Visibility = ShowIf(playing + muted + quiet > 0);
+        Divider.Visibility = ShowIf(playing + muted + quiet + paused > 0);
         Now.Text = text;
         Now.ToolTip = tip;
-        AutomationProperties.SetName(this, $"{playing} tabs playing, {muted} muted, {quiet} paused or quiet. {text}");
+        AutomationProperties.SetName(this, $"{playing} tabs playing, {muted} muted, {quiet} quiet, {paused} paused. {text}");
     }
 
-    // Shows one triangle with its count, or neither if the count is zero.
+    // Shows one triangle or pause icon with its count, or neither if the count is zero.
     private static void Fill(UIElement item, Shape dot, TextBlock number, Tone tone, int count)
     {
         item.Visibility = ShowIf(count > 0);
@@ -129,7 +130,7 @@ public partial class StripWindow : Window
     {
         if (_dragging) return;
         double font = Settings.Current.FontSize;
-        Bar.MinWidth = font * 22;
+        Bar.MinWidth = font * 25;
         Bar.Width = Math.Max(Bar.MinWidth, Settings.Current.StripWidth ?? font * 39);
         if (Settings.Current is { StripLeft: { } left, StripTop: { } top })
             Bar.MaxWidth = Math.Max(Bar.MinWidth, (StripBand.AreaAt(left, top).Width - 2 * StripBand.GapAt(left, top)) / Scale);

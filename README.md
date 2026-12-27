@@ -4,11 +4,11 @@
 
 It is free and open source, and has two parts that work together: a small Windows app that shows the list, and a Chrome extension that tells the app which tabs are playing. You need both, and both are in the same download. See [Install](#install).
 
-![The ChromeMedia window with four tabs: two playing, one paused and one muted](images/window.png)
+![The ChromeMedia window with five tabs: two playing, one paused, one muted and one muted in the player. The first row shows the buttons for shuffle, previous, pause, next and like, and the volume slider](images/window.png)
 
-*The full window. The pictures on this page show made-up tabs.*
+*The full window, with the mouse on the first row. The pictures on this page show made-up tabs.*
 
-![The ChromeMedia strip with one playing tab, one muted tab, one quiet tab and the title of the song](images/strip.png)
+![The ChromeMedia strip with one playing, one muted, one quiet and one paused tab, and the title of the song](images/strip.png)
 
 *Collapsed to a strip at the top of the screen.*
 
@@ -17,8 +17,8 @@ It is free and open source, and has two parts that work together: a small Window
 - Lists every tab that is playing, with its title and site. For YouTube and YouTube Music it also shows the channel or artist and the cover picture.
 - Goes to a tab with one click, even if its window is minimised.
 - Mutes and unmutes a single tab, or all tabs at once.
-- Changes the volume of each YouTube and YouTube Music tab separately.
-- Collapses to a thin strip at the top of the screen that shows how many tabs are playing, muted or quiet. A music note at its left end marks it. It keeps the width you give it; long names are shortened to fit.
+- Plays, pauses, skips and likes in YouTube and YouTube Music tabs, shuffles in YouTube Music, and changes the volume of each separately.
+- Collapses to a thin strip at the top of the screen that shows how many tabs are playing, muted, quiet or paused. A music note at its left end marks it. It keeps the width you give it; long names are shortened to fit.
 - Opens from any program with `Ctrl+Alt+Page Up`, or from its triangle icon next to the clock.
 - Combines several Chrome profiles in one list.
 
@@ -75,6 +75,7 @@ Switch off **Start with Windows** in the app's settings, choose **Exit** next to
 |---|---|---|
 | Go to a tab | its row | `1` to `9`, `0` for the tenth |
 | Mute or unmute a tab | the loudspeaker | `M` for the selected row |
+| Play, pause, previous, next or like in a YouTube or YouTube Music tab, or shuffle in YouTube Music | the buttons that appear when you point at its row | |
 | Change the volume of a YouTube or YouTube Music tab | the slider that appears when you point at its row | |
 | Mute all tabs, or unmute them again | the loudspeaker in the title bar or on the strip | |
 | Collapse to the strip | the title bar | `Esc` |
@@ -88,9 +89,11 @@ Muting all covers the tabs in the list at that moment, also the paused ones. Unm
 
 YouTube and YouTube Music tabs show the cover picture of the video or song. Without a picture, a TV marks YouTube and a music note marks YouTube Music. A globe marks any other site. Incognito tabs never show a picture.
 
+The buttons press the page's own buttons, without bringing Chrome to the front. A button is left out if the page doesn't have it, such as **previous** for a video outside a playlist. A highlighted thumb means that you like the video already; click it to remove your like. A highlighted shuffle sign means that shuffle is on. Liking is real: it changes your YouTube account, and you need to be signed in.
+
 The volume slider moves the page's own volume slider. Turning it up also ends the player's own mute, but a muted tab stays muted. Other sites have no slider, because Chrome lets extensions only mute them.
 
-Green means playing. Orange means that the tab is muted in Chrome or with this app ("Muted site"). Grey means that nothing can be heard for another reason: for YouTube, the app says whether the video is paused or muted in YouTube's own player; for other sites it just says "Quiet". The strip shows the same colours, each with the number of tabs, and leaves out those it doesn't need.
+Green means playing. Orange means that the tab is muted in Chrome or with this app ("Muted site"). A grey triangle means that nothing can be heard for another reason, for example because the video is muted in YouTube's own player ("Muted in player"). Two grey bars mean that a YouTube video is paused, whether it is also muted or not. On other sites the app can't tell these cases apart and says "Quiet". The strip shows the same icons, each with the number of tabs, and leaves out those it doesn't need.
 
 ## Keep other windows below the strip
 
@@ -104,7 +107,7 @@ The triangle is green with the number of playing tabs, orange if all sounding ta
 
 ## Privacy
 
-The list of your tabs stays on your PC. The extension passes on only the title and site name of tabs that play sound, not full addresses, and only to the app. On YouTube and YouTube Music pages it also reads the channel or artist, the cover picture, the volume, and whether the player is paused or muted. The only thing it changes there is the volume, when you move the slider. It can't read pages of any other site. The app and the extension write nothing about your tabs to a file or log.
+The list of your tabs stays on your PC. The extension passes on only the title and site name of tabs that play sound, not full addresses, and only to the app. On YouTube and YouTube Music pages it also reads the channel or artist, the cover picture, the volume, whether the player is paused or muted, which buttons the player has, whether you like the video, and whether shuffle is on. It changes something there only when you use the slider or a button in the app: the volume, what plays and in which order, or your like. It can't read pages of any other site. The app and the extension write nothing about your tabs to a file or log.
 
 The extension uses the internet for one thing: it fetches the cover pictures of YouTube and YouTube Music tabs from Google's picture servers. Google can see these requests, as it does when you open the video itself. They contain no cookies and no information about your other tabs. For incognito tabs, no picture is fetched. The app opens this page in your browser if you click the version number in its settings.
 
@@ -112,7 +115,7 @@ The extension uses the internet for one thing: it fetches the cover pictures of 
 
 - It works with Google Chrome on Windows 11.
 - Chrome doesn't tell extensions the names of profiles, so they are numbered in the order in which they connect.
-- If YouTube changes its pages, the channel name, picture or volume slider can go missing until the extension is updated. Everything else keeps working.
+- If YouTube changes its pages, the channel name, picture, volume slider or a button can go missing until the extension is updated. Everything else keeps working.
 - YouTube may return to its own remembered volume when you load a page again or open a new tab. Going to the next video keeps the volume.
 - Chrome notices the start and end of a sound with a delay of a second or two.
 
@@ -122,7 +125,7 @@ The extension uses the internet for one thing: it fetches the cover pictures of 
 Chrome tabs -> extension -> relay (started by Chrome) -> named pipe -> app
 ```
 
-- **Extension** (`extension/`): Manifest V3, with the permissions `tabs`, `nativeMessaging` and `scripting`, and access to `www.youtube.com`, `music.youtube.com`, and Google's picture servers `i.ytimg.com` and `*.googleusercontent.com`. `youtube.js` runs only in the YouTube pages. The volume goes through YouTube's player controls, which are not officially documented for extensions. It reacts to Chrome's events and doesn't poll.
+- **Extension** (`extension/`): Manifest V3, with the permissions `tabs`, `nativeMessaging` and `scripting`, and access to `www.youtube.com`, `music.youtube.com`, and Google's picture servers `i.ytimg.com` and `*.googleusercontent.com`. `youtube.js` runs only in the YouTube pages. The volume and the buttons go through YouTube's player controls and page, which are not officially documented for extensions. It reacts to Chrome's events and doesn't poll.
 - **Relay** (`Relay/`): a tiny program without a window. Chrome starts one per profile and ends it when it closes. While the app isn't running, the relay waits.
 - **App**: WPF on .NET 10, without NuGet packages. Only programs of the same Windows user can connect to it.
 

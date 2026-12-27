@@ -29,7 +29,12 @@ var two = List(100, 10, new ProfileReport(1, [Tab(7, 50)]), new ProfileReport(2,
 Check(two.Tabs.Count == 2 && two.Tabs[0].Key == "2/7" && two.Profiles == 2, "equal tab numbers in two profiles stay separate");
 
 var kept = List(9999, 10, new ProfileReport(1, [Tab(1, 1, quiet: 20, stays: true), Tab(2, 2, quiet: 20, muted: true), Tab(3, 3, quiet: 20)]));
-Check(kept.Tabs is [{ Tab.Id: 1, State: TabState.Quiet }, { Tab.Id: 2, State: TabState.Muted }] && kept.NextChangeUtc == null, "paused and muted tabs stay, a paused muted tab is shown as muted, a short sound leaves");
+Check(kept.Tabs is [{ Tab.Id: 1, State: TabState.Quiet }, { Tab.Id: 2, State: TabState.Muted }] && kept.NextChangeUtc == null, "paused and muted tabs stay, a silent muted tab is shown as muted, a short sound leaves");
+
+// --- Paused comes first ---
+var states = List(100, 10, new ProfileReport(1, [Tab(1, 1, quiet: 20, stays: true) with { Player = "paused" }, Tab(2, 2, quiet: 20, muted: true, stays: true) with { Player = "paused" },
+    Tab(3, 3, quiet: 20, stays: true) with { Player = "muted" }, Tab(4, 4, muted: true) with { Player = "playing" }, Tab(5, 5) with { Player = "playing" }]));
+Check(string.Join(",", states.Tabs.Select(t => t.StatusText)) == "Paused,Paused,Muted in player,Muted site,Playing", "paused comes before muted; muted in the player and muted site are told apart");
 
 // --- Mute all ---
 string Ids(IEnumerable<PlayingTab> tabs) => string.Join(",", tabs.Select(t => t.Tab.Id));
@@ -62,6 +67,8 @@ foreach (var bad in new[] { "", "{", "null", "[]", """{"type":"other"}""", """{"
 var video = Messages.ReadTabs(Bytes("""{"type":"tabs","tabs":[{"id":1,"since":1,"volume":45,"picture":"AAAA"},{"id":2,"since":1,"volume":null},{"id":3,"since":1,"volume":900}]}"""));
 Check(video is [{ Volume: 45, Picture: "AAAA" }, { Volume: null, Picture: "" }, { Volume: 100 }], "volume and picture are read, also when they are missing or impossible");
 Check(Encoding.UTF8.GetString(Messages.Write("volume", 7, 30)) == """{"do":"volume","tab":7,"value":30}""", "a request for a volume contains the value");
+var buttons = Messages.ReadTabs(Bytes("""{"type":"tabs","tabs":[{"id":1,"since":1,"controls":{"previous":false,"next":true,"liked":null,"shuffled":true}},{"id":2,"since":1,"controls":null},{"id":3,"since":1}]}"""));
+Check(buttons is [{ Controls: { Previous: false, Next: true, Liked: null, Shuffled: true } }, { Controls: null }, { Controls: null }], "the buttons of a YouTube player are read, also when there are none");
 
 // --- The real relay, started the way Chrome does it ---
 Process StartRelay() => Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ChromeMediaRelay.exe"), "chrome-extension://test/")

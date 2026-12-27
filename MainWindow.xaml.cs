@@ -1,5 +1,5 @@
-// The window that lists the tabs playing sound, goes to a tab when its row is clicked or its number is pressed, and mutes
-// tabs. It also holds the settings.
+// The window that lists the tabs playing sound, goes to a tab when its row is clicked or its number is pressed, mutes
+// tabs, and controls YouTube players. It also holds the settings.
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
@@ -180,8 +180,22 @@ public partial class MainWindow : Window
         if (sender is ListBoxItem { DataContext: Row row }) App.GoTo(row.Tab);
     }
 
-    // Releasing the mouse on the volume slider is not a click on the row, which would go to the tab.
-    private void VolumeReleased(object sender, MouseButtonEventArgs e) => e.Handled = true;
+    // Releasing the mouse on the volume slider or between the buttons above it is not a click on the row, which would go to
+    // the tab.
+    private void ControlsReleased(object sender, MouseButtonEventArgs e) => e.Handled = true;
+
+    // The buttons of a YouTube row. Play, like and shuffle do the opposite of what the row shows now.
+    private void PreviousClicked(object sender, RoutedEventArgs e) => Control(sender, _ => "previous");
+    private void NextClicked(object sender, RoutedEventArgs e) => Control(sender, _ => "next");
+    private void PlayClicked(object sender, RoutedEventArgs e) => Control(sender, row => row.Paused ? "play" : "pause");
+    private void LikeClicked(object sender, RoutedEventArgs e) => Control(sender, row => row.Liked ? "unlike" : "like");
+
+    private void ShuffleClicked(object sender, RoutedEventArgs e) => Control(sender, row => row.Shuffled ? "unshuffle" : "shuffle");
+
+    private static void Control(object sender, Func<Row, string> what)
+    {
+        if (sender is Button { DataContext: Row row }) App.Control(row.Tab, what(row));
+    }
 
     private void MuteClicked(object sender, RoutedEventArgs e)
     {
