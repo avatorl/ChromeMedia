@@ -59,10 +59,14 @@ public static class Theme
         r["SizeTitle"] = settings.FontSize + 1;
         r["SizeBody"] = settings.FontSize;
         r["SizeSmall"] = settings.FontSize - 2;
+        // The icon of a site before the title. About as high as a line of the title, so it doesn't make the row higher.
+        r["IconSize"] = settings.FontSize + 2;
         // The place for a cover picture in a row: about as high as its two lines of text, and as wide as a video (16:9).
         r["PictureHeight"] = Math.Round(settings.FontSize * 4.8);
         r["PictureWidth"] = Math.Round(settings.FontSize * 4.8 * 16 / 9);
         r["StripHeight"] = settings.FontSize * 2;
+        // The least width of the full window. It grows with the text, so that nothing is cut off.
+        r["LeastWidth"] = 460 + 24 * Math.Max(0, settings.FontSize - Settings.NormalFont);
     }
 
     // Turns a window into dark or light blurred glass with rounded corners. Call again after a theme change.

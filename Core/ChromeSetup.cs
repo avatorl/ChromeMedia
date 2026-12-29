@@ -23,13 +23,13 @@ public static class ChromeSetup
     {
         string relay = Path.Combine(AppContext.BaseDirectory, "ChromeMediaRelay.exe"), file = Path.Combine(folder, RelayName + ".json");
         if (!File.Exists(relay))
-            return "A part of ChromeMedia is missing (ChromeMediaRelay.exe), so Chrome can't connect. Please install or build the app again.";
+            return "A part of Cr24 Media is missing (ChromeMediaRelay.exe), so Chrome can't connect. Please install or build the app again.";
         try
         {
             string wanted = JsonSerializer.Serialize(new
             {
                 name = RelayName,
-                description = "Connects the ChromeMedia extension with the ChromeMedia app",
+                description = "Connects the Cr24 Media extension with the Cr24 Media app",
                 path = relay,
                 type = "stdio",
                 allowed_origins = new[] { $"chrome-extension://{ExtensionId}/" },

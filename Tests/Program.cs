@@ -80,6 +80,8 @@ foreach (var bad in new[] { "", "{", "null", "[]", """{"type":"other"}""", """{"
 var video = Messages.ReadTabs(Bytes("""{"type":"tabs","tabs":[{"id":1,"since":1,"volume":45,"picture":"AAAA"},{"id":2,"since":1,"volume":null},{"id":3,"since":1,"volume":900}]}"""));
 Check(video is [{ Volume: 45, Picture: "AAAA" }, { Volume: null, Picture: "" }, { Volume: 100 }], "volume and picture are read, also when they are missing or impossible");
 Check(Encoding.UTF8.GetString(Messages.Write("volume", 7, 30)) == """{"do":"volume","tab":7,"value":30}""", "a request for a volume contains the value");
+var icons = Messages.ReadTabs(Bytes("""{"type":"tabs","tabs":[{"id":1,"since":1,"icon":"AAAA"},{"id":2,"since":1,"icon":null},{"id":3,"since":1}]}"""));
+Check(icons is [{ Icon: "AAAA" }, { Icon: "" }, { Icon: "" }], "the icon of a site is read, also when an older extension sends none");
 var buttons = Messages.ReadTabs(Bytes("""{"type":"tabs","tabs":[{"id":1,"since":1,"controls":{"previous":false,"next":true,"liked":null,"shuffled":true}},{"id":2,"since":1,"controls":null},{"id":3,"since":1}]}"""));
 Check(buttons is [{ Controls: { Previous: false, Next: true, Liked: null, Shuffled: true } }, { Controls: null }, { Controls: null }], "the buttons of a YouTube player are read, also when there are none");
 

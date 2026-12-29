@@ -20,7 +20,8 @@ public sealed class Settings : INotifyPropertyChanged
 {
     // The limits of the sliders in the settings panel; MainWindow.xaml uses them too. The sliders only accept numbers of the
     // type "double", also for whole seconds.
-    public const double SmallestFont = 12, LargestFont = 24, NormalFont = 16, LongestKeepQuiet = 60;
+    // 20 is the largest text with which nothing is cut off or overlaps, also in the smallest window (measured in every view).
+    public const double SmallestFont = 12, LargestFont = 20, NormalFont = 16, LongestKeepQuiet = 60;
 
     private static readonly JsonSerializerOptions Format = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
     // The app's own folder. The small file that tells Chrome about the relay is kept here too.

@@ -1,6 +1,8 @@
-// The whole extension: tells the ChromeMedia app which tabs are playing sound, and does what the app asks
+// The whole extension: tells the Cr24 Media app which tabs are playing sound, and does what the app asks
 // (go to a tab, mute it, unmute it, and in YouTube tabs mute or unmute the player itself, change the volume, play, pause, skip, shuffle or like). It talks to the small relay program on this PC.
-// Its only requests to the internet fetch the cover pictures of YouTube tabs from Google's picture servers.
+// Its button in Chrome's toolbar shows whether the page in front has played sound.
+// Its only requests to the internet fetch the cover pictures of YouTube tabs from Google's picture servers. The icons of the
+// sites come from Chrome's own store on this PC.
 
 // The name under which the app registers its relay program with Chrome.
 const RELAY = "chromemedia.relay";
@@ -25,6 +27,10 @@ const players = new Map();
 const pictures = new Map();
 // The height of the pictures sent to the app. More than twice the size on a normal screen, so they are sharp on fine ones too.
 const PICTURE_HEIGHT = 144;
+// The icons of the sites in the list, as in Chrome's tabs: site -> the icon as text, or "" while it is being read.
+const icons = new Map();
+// The width and height of the icons sent to the app. Twice the normal size, so they are sharp on fine screens too.
+const ICON_SIZE = 32;
 // The pages in which youtube.js may run, as in manifest.json.
 const YOUTUBE = ["https://www.youtube.com/*", "https://music.youtube.com/*"];
 
@@ -65,7 +71,7 @@ async function listTabs() {
   const open = new Set(all.map(tab => tab.id));
   for (const map of [heard, players]) for (const id of map.keys()) if (!open.has(id)) map.delete(id);
 
-  const list = [], used = new Set();
+  const list = [], used = new Set(), sites = new Map();
   for (const tab of all) {
     let times = heard.get(tab.id);
     const site = siteOf(tab.url), muted = tab.mutedInfo?.muted ?? false;
@@ -93,6 +99,8 @@ async function listTabs() {
     // No picture for incognito tabs: it would be fetched by the normal profile and could stay in its store of web files.
     const cover = tab.incognito ? "" : notes?.picture ?? "";
     if (cover) used.add(cover);
+    // Chrome names an icon once it has loaded it. While a page is loading there is none, but the site's icon is still known.
+    if (!sites.get(site)) sites.set(site, tab.favIconUrl ? tab.url : "");
     list.push({
       id: tab.id,
       // toWellFormed repairs a title that was cut in the middle of an emoji, which the app could not read.
@@ -104,6 +112,7 @@ async function listTabs() {
       volume: notes?.volume ?? null,
       controls: notes?.controls ?? null,
       picture: pictures.get(cover) ?? "",
+      icon: icons.get(site) ?? "",
       muted,
       incognito: tab.incognito,
       since: times.since,
@@ -114,7 +123,37 @@ async function listTabs() {
   // Forget the pictures of tabs that have left, and fetch the ones still missing. The list doesn't wait for them.
   for (const address of pictures.keys()) if (!used.has(address)) pictures.delete(address);
   for (const address of used) if (!pictures.has(address)) fetchPicture(address);
+  // The same for the icons of the sites.
+  for (const site of icons.keys()) if (!sites.has(site)) icons.delete(site);
+  for (const [site, page] of sites) if (page && !icons.has(site)) readIcon(site, page);
   return list;
+}
+
+// Reads the icon of a site, the one Chrome shows in the tab, and reports the list again. One icon is kept for each site, so
+// a page that keeps changing its icon, for example to count messages, causes no work.
+async function readIcon(site, page) {
+  // Noted at once, so that the same icon isn't read twice at the same time.
+  icons.set(site, "");
+  try {
+    // For a page without an icon Chrome answers with a plain globe. The answer for a page that can't exist shows what that
+    // globe looks like now, and then the app shows a sign of its own instead.
+    const [icon, globe] = await Promise.all([storedIcon(page), storedIcon("https://no-such-site.invalid/")]);
+    if (icon !== globe && icons.has(site)) {
+      icons.set(site, icon);
+      report();
+      return;
+    }
+  } catch (error) { console.warn("The icon of a site could not be read. The app shows a sign of its own instead.", error); }
+  // Forgotten again, so that the next change in the list makes another attempt.
+  icons.delete(site);
+}
+
+// Asks Chrome for the icon that it has stored for a page. This is a file inside Chrome, so nothing goes over the internet.
+// Returns the picture (PNG) as text, one to three thousand characters.
+async function storedIcon(page) {
+  const reply = await fetch(chrome.runtime.getURL(`/_favicon/?pageUrl=${encodeURIComponent(page)}&size=${ICON_SIZE}`));
+  if (!reply.ok) throw new Error(`Chrome answered with ${reply.status}.`);
+  return btoa(String.fromCharCode(...new Uint8Array(await reply.arrayBuffer())));
 }
 
 // Fetches a cover picture, makes it small and reports the list again. If that fails, the app keeps showing an icon.
@@ -275,10 +314,32 @@ async function askYouTubeTabs() {
   }
 }
 
-// Changes in tabs. Titles matter only for tabs in the list; other pages change theirs all the time.
-chrome.tabs.onUpdated.addListener((id, change) => {
+// Turns the button in Chrome's toolbar green for one tab, because its page has played sound. It stays green when the sound is
+// paused or muted. Chrome itself makes it grey again, as set in manifest.json, when the tab goes to another page.
+async function turnGreen(tabId) {
+  try {
+    await chrome.action.setIcon({ tabId, path: { 128: "icon.png" } });
+    await chrome.action.setTitle({ tabId, title: "Cr24 Media: this page has played sound" });
+  } catch { /* The tab was closed a moment ago, so it needs no button any more. */ }
+}
+
+// Decides at a change in a tab whether its button turns green.
+function watchSound(id, change, tab) {
+  if (change.audible) turnGreen(id);
+  // A page that plays right after another one brings no news of a new sound, because Chrome keeps calling a tab audible for
+  // about two seconds after the sound has ended. So look again after three seconds: what is heard then is the new page.
+  else if ("status" in change && tab.audible) setTimeout(async () => {
+    const now = await chrome.tabs.get(id).catch(() => null);
+    if (now?.audible) turnGreen(id);
+  }, 3_000);
+}
+
+// Changes in tabs. Titles and icons matter only for tabs in the list; other pages change theirs all the time. An icon matters
+// only while the site has none yet.
+chrome.tabs.onUpdated.addListener((id, change, tab) => {
   connect();
-  if ("audible" in change || "mutedInfo" in change || (heard.has(id) && ("title" in change || "url" in change))) report();
+  watchSound(id, change, tab);
+  if ("audible" in change || "mutedInfo" in change || (heard.has(id) && ("title" in change || "url" in change || ("favIconUrl" in change && !icons.get(siteOf(tab.url)))))) report();
 });
 // A closed tab leaves the list at once.
 chrome.tabs.onRemoved.addListener(id => { if (heard.has(id)) report(); });
@@ -291,3 +352,5 @@ chrome.runtime.onStartup.addListener(connect);
 chrome.runtime.onInstalled.addListener(connect);
 connect();
 askYouTubeTabs();
+// Tabs that were already playing when this script started.
+chrome.tabs.query({ audible: true }).then(tabs => tabs.forEach(tab => turnGreen(tab.id)));

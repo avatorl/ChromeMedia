@@ -20,8 +20,14 @@ public sealed class Row(string key) : INotifyPropertyChanged
     public string Status { get; private set; } = "";
     public string Spoken => $"{Title}, {Status}, {Detail}";
 
+    // The site's own icon, as in Chrome's tab, or nothing. It stands before the title.
+    public ImageSource? Icon { get; private set; }
+    public Visibility SignVisibility => Icon == null ? Visibility.Visible : Visibility.Collapsed;
+    private string _iconText = "";
+
     // A sign for the kind of site, from Windows' own icon font: a music note for YouTube Music, a TV for YouTube and a
-    // globe for everything else. The site's name comes from the extension, without "www.".
+    // globe for everything else. It stands in for a missing icon and for a missing cover picture. The site's name comes from
+    // the extension, without "www.".
     public string SiteIcon => Tab.Tab.Site switch
     {
         "music.youtube.com" => "\uEC4F",
@@ -29,7 +35,7 @@ public sealed class Row(string key) : INotifyPropertyChanged
         _ => "\uE774",
     };
 
-    // The cover picture of a YouTube tab, or nothing. The icon above shows only while there is no picture.
+    // The cover picture of a YouTube tab, or nothing. The sign above shows in its place only while there is no picture.
     public Brush? Picture { get; private set; }
     public Visibility IconVisibility => Picture == null ? Visibility.Visible : Visibility.Collapsed;
     private string _pictureText = "";
@@ -117,7 +123,8 @@ public sealed class Row(string key) : INotifyPropertyChanged
         Number = number;
         Title = tab.Title;
         // Reading a picture takes a moment, so it is only done for a new one.
-        if (tab.Tab.Picture != _pictureText) Picture = ReadPicture(_pictureText = tab.Tab.Picture);
+        if (tab.Tab.Picture != _pictureText) Picture = Cover(ReadPicture(_pictureText = tab.Tab.Picture));
+        if (tab.Tab.Icon != _iconText) Icon = ReadPicture(_iconText = tab.Tab.Icon);
         Status = tab.StatusText;
         (Dot, Ink) = (Theme.Dot(tone), Theme.Ink(tone));
         Detail = string.Join("  ·  ", new[]
@@ -131,7 +138,7 @@ public sealed class Row(string key) : INotifyPropertyChanged
     }
 
     // Turns the text from the extension back into a picture. A damaged one counts as missing.
-    private static ImageBrush? ReadPicture(string text)
+    private static BitmapImage? ReadPicture(string text)
     {
         if (text == "") return null;
         try
@@ -142,13 +149,20 @@ public sealed class Row(string key) : INotifyPropertyChanged
             image.CacheOption = BitmapCacheOption.OnLoad;
             image.StreamSource = new MemoryStream(Convert.FromBase64String(text));
             image.EndInit();
-            // A square album cover stands complete in the middle of the wide place.
-            var brush = new ImageBrush(image) { Stretch = Stretch.Uniform };
-            RenderOptions.SetBitmapScalingMode(brush, BitmapScalingMode.HighQuality);
-            brush.Freeze();
-            return brush;
+            image.Freeze();
+            return image;
         }
         catch (Exception e) when (e is FormatException or NotSupportedException or IOException or ArgumentException or InvalidOperationException
             or System.Runtime.InteropServices.COMException) { return null; }
+    }
+
+    // Prepares a cover picture for its wide place with round corners. A square album cover stands complete in the middle.
+    private static ImageBrush? Cover(BitmapImage? image)
+    {
+        if (image == null) return null;
+        var brush = new ImageBrush(image) { Stretch = Stretch.Uniform };
+        RenderOptions.SetBitmapScalingMode(brush, BitmapScalingMode.HighQuality);
+        brush.Freeze();
+        return brush;
     }
 }

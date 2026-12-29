@@ -31,6 +31,7 @@ public partial class MainWindow : Window
         // Press the choice buttons that match the saved settings.
         foreach (RadioButton b in ThemeChoices.Children) b.IsChecked = (string)b.Tag == Settings.Current.Theme.ToString();
         foreach (RadioButton b in ShortcutChoices.Children) b.IsChecked = (string)b.Tag == Settings.Current.Shortcut.ToString();
+        SizeChanged += (_, e) => { if (e.WidthChanged) FitPictures(); };
         SourceInitialized += (_, _) =>
         {
             var source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)!;
@@ -169,9 +170,20 @@ public partial class MainWindow : Window
         if (IsVisible) Refresh();
     }
 
+    // Leaves out the cover pictures in a narrow window. Otherwise the buttons that appear when the mouse is on a row would push
+    // its title, its status and its loudspeaker out of the window. Larger text needs more room.
+    private void FitPictures()
+    {
+        double needed = 640 + 16 * (Settings.Current.FontSize - Settings.NormalFont);
+        var wanted = ActualWidth > 0 && ActualWidth < needed ? Visibility.Collapsed : Visibility.Visible;
+        if ((Visibility)Resources["PictureVisibility"] != wanted) Resources["PictureVisibility"] = wanted;
+    }
+
     // Changes the visible list to match the newest one. Rows are reused, so that selection and scroll position are kept.
     public void Refresh()
     {
+        // Here too, because the text size can change while the window is open.
+        FitPictures();
         var tabs = _snapshot.Tabs;
         var keys = tabs.Select(t => t.Key).ToHashSet();
         for (int i = _rows.Count - 1; i >= 0; i--)
@@ -196,9 +208,15 @@ public partial class MainWindow : Window
         App.ShowPauseAll(PauseAll, _snapshot);
         App.ShowMuteAll(MuteAll, _snapshot);
 
-        // The bottom line: a recent message if there is one, otherwise the totals.
+        ShowSummary();
+    }
+
+    // The bottom line: a recent message if there is one, otherwise the totals, or a word about the settings while they are open.
+    private void ShowSummary()
+    {
         int playing = _snapshot.Count(TabState.Playing), muted = _snapshot.Count(TabState.Muted);
-        Summary.Text = App.Message ?? (_snapshot.Profiles == 0 ? "Not connected to Chrome"
+        Summary.Text = App.Message ?? (ShowsSettings ? "Every change is applied and saved at once."
+            : _snapshot.Profiles == 0 ? "Not connected to Chrome"
             : $"{playing} playing" + (muted > 0 ? $"  ·  {muted} muted" : "") + (_snapshot.Profiles > 1 ? $"  ·  {_snapshot.Profiles} Chrome profiles" : ""));
     }
 
@@ -251,6 +269,9 @@ public partial class MainWindow : Window
         if (ctrl && (e.Key is Key.OemPlus or Key.Add)) Settings.Current.FontSize++;
         else if (ctrl && (e.Key is Key.OemMinus or Key.Subtract)) Settings.Current.FontSize--;
         else if (ctrl && number == 0) Settings.Current.FontSize = Settings.NormalFont;
+        // The settings hide the list, so Esc and Backspace first close them. The other keys of the list do nothing there.
+        else if (ShowsSettings && e.Key is (Key.Escape or Key.Back)) ToggleSettings();
+        else if (ShowsSettings) return;
         // A digit alone: go to that tab; 0 means the tenth.
         else if (number >= 0 && Keyboard.Modifiers == ModifierKeys.None)
         {
@@ -258,12 +279,7 @@ public partial class MainWindow : Window
             if (index < _snapshot.Tabs.Count) App.GoTo(_snapshot.Tabs[index]);
             else App.Say($"There is no tab number {index + 1}.");
         }
-        // Esc: close the settings if they are open, otherwise collapse.
-        else if (e.Key == Key.Escape)
-        {
-            if (SettingsPanel.IsVisible) ToggleSettings();
-            else App.Collapse();
-        }
+        else if (e.Key == Key.Escape) App.Collapse();
         else if (e.Key == Key.Enter && List.IsKeyboardFocusWithin && List.SelectedItem is Row row) App.GoTo(row.Tab);
         // M: mute the selected tab, or let it be heard again.
         else if (e.Key == Key.M && Keyboard.Modifiers == ModifierKeys.None && List.SelectedItem is Row chosen) App.ToggleMute(chosen.Tab);
@@ -274,11 +290,32 @@ public partial class MainWindow : Window
     // Puts the keyboard in the list, so that number keys and arrows work at once.
     public void FocusList() => List.Focus();
 
-    // Opens or closes the settings panel. Closing it gives the keyboard back to the list.
+    private bool _showsSettings;
+
+    // Whether the settings fill the window. The list behind them stays as it is and comes back when they are closed. Opening
+    // the window from the strip or the tray closes them too.
+    public bool ShowsSettings
+    {
+        get => _showsSettings;
+        set
+        {
+            if (_showsSettings == value) return;
+            _showsSettings = value;
+            Views.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+            SettingsPanel.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            Heading.Text = value ? "Settings" : "Cr24 Media";
+            Gear.Tag = value ? "Open" : null;
+            Gear.ToolTip = value ? "Close the settings (Esc)" : "Settings";
+            if (value) { SettingsPanel.ScrollToTop(); Settings.Current.CheckStartWithWindows(); }
+            ShowSummary();
+        }
+    }
+
+    // Opens or closes the settings and gives the keyboard to what is visible then.
     private void ToggleSettings()
     {
-        SettingsPanel.Visibility = SettingsPanel.IsVisible ? Visibility.Collapsed : Visibility.Visible;
-        if (SettingsPanel.IsVisible) Settings.Current.CheckStartWithWindows();
+        ShowsSettings = !ShowsSettings;
+        if (ShowsSettings) SettingsPanel.Focus();
         else FocusList();
     }
 

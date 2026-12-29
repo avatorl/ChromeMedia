@@ -15,9 +15,10 @@ public sealed record MediaControls(bool Previous, bool Next, bool? Liked, bool? 
 // Stays is true if it played long enough to be more than a short sound, so that it is kept while it is paused.
 // Channel, Player, Volume and Picture are only known for YouTube. Player is "playing", "paused" or "muted" (in the page's own
 // player), PlayerMuted says that the player is muted (also while paused), Volume is the position of its slider (0 to 100), and Picture is a small JPEG picture written as text (Base64).
+// Icon is the site's own icon, as in Chrome's tab: a small PNG picture written as text, or empty if there is none.
 public sealed record TabReport(int Id, string Title, string Channel, string Site, string Player, bool Muted, bool Incognito,
     DateTime SinceUtc, DateTime? QuietSinceUtc, bool Stays, int? Volume = null, string Picture = "",
-    MediaControls? Controls = null, bool PlayerMuted = false);
+    MediaControls? Controls = null, bool PlayerMuted = false, string Icon = "");
 
 // Everything reported by one Chrome profile. The number tells the profiles apart; Chrome doesn't give their names.
 public sealed record ProfileReport(int Number, IReadOnlyList<TabReport> Tabs);
@@ -120,7 +121,7 @@ internal static class Messages
     // The message as the extension writes it. Times are milliseconds since 1970.
     private sealed record TabsMessage(string? Type, List<TabMessage?>? Tabs);
     private sealed record TabMessage(int Id, string? Title, string? Channel, string? Site, string? Player, bool Muted, bool Incognito, double Since, double? QuietSince, bool Stays,
-        double? Volume, string? Picture, MediaControls? Controls, bool PlayerMuted);
+        double? Volume, string? Picture, MediaControls? Controls, bool PlayerMuted, string? Icon);
     // Value is only written for requests that need one.
     private sealed record Request(string Do, int Tab, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Value);
 
@@ -133,7 +134,7 @@ internal static class Messages
             if (read is not { Type: "tabs", Tabs: { } tabs }) return null;
             return tabs.OfType<TabMessage>().Select(t => new TabReport(t.Id, OneLine(t.Title), OneLine(t.Channel), OneLine(t.Site), t.Player ?? "",
                 t.Muted, t.Incognito, Time(t.Since), t.QuietSince is { } q ? Time(q) : null, t.Stays,
-                t.Volume is { } v ? (int)Math.Clamp(v, 0, 100) : null, t.Picture ?? "", t.Controls, t.PlayerMuted)).ToList();
+                t.Volume is { } v ? (int)Math.Clamp(v, 0, 100) : null, t.Picture ?? "", t.Controls, t.PlayerMuted, t.Icon ?? "")).ToList();
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentOutOfRangeException) { return null; }
     }

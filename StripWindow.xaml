@@ -2,7 +2,7 @@
 <Window x:Class="ChromeMedia.StripWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ChromeMedia strip" WindowStyle="None" ResizeMode="NoResize" SizeToContent="WidthAndHeight"
+        Title="Cr24 Media strip" WindowStyle="None" ResizeMode="NoResize" SizeToContent="WidthAndHeight"
         Topmost="True" ShowInTaskbar="False" ShowActivated="False" Background="Transparent" Cursor="Hand"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="{DynamicResource SizeBody}" Foreground="{DynamicResource Text}"
         MouseLeftButtonDown="Pressed">
@@ -59,7 +59,7 @@
             <Border Style="{StaticResource Part}" Padding="14,0,0,0">
                 <DockPanel>
                     <!-- A music note tells this strip from the one of the user's other app. It has no colour, because colour means status. -->
-                    <TextBlock Text="&#xEC4F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="{DynamicResource SizeTitle}" VerticalAlignment="Center" ToolTip="ChromeMedia" />
+                    <TextBlock Text="&#xEC4F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="{DynamicResource SizeTitle}" VerticalAlignment="Center" ToolTip="Cr24 Media" />
                     <Border Width="1" Background="{DynamicResource Line}" Margin="12,7,12,7" />
                     <StackPanel x:Name="Playing" Style="{StaticResource Item}" ToolTip="Tabs playing sound">
                         <Polygon x:Name="PlayingDot" /><TextBlock x:Name="PlayingCount" Style="{StaticResource Count}" />

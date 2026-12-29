@@ -1,20 +1,22 @@
-# ChromeMedia
+# Cr24 Media
 
-**Which tab is making that noise?** ChromeMedia shows every Chrome tab that is playing sound, in all windows, and takes you there with one click.
+**Which tab is making that noise?** Cr24 Media shows every Chrome tab that is playing sound, in all windows, and takes you there with one click. It is made for YouTube and YouTube Music above all: you can play, pause, skip, like and change the volume without going to the tab.
 
 It is free and open source, and has two parts that work together: a small Windows app that shows the list, and a Chrome extension that tells the app which tabs are playing. You need both, and both are in the same download. See [Install](#install).
 
-![The ChromeMedia window with five tabs: two playing, one paused, one muted and one muted in the player. The first row shows the buttons for shuffle, previous, pause, next and like, and the volume slider](images/window.png)
+It was called ChromeMedia before version 1.16. The files and folders still have that name. The new one comes from chromium, the chemical element with the symbol Cr and the number 24.
+
+![The Cr24 Media window with five tabs: two playing, one paused, one muted and one muted in the player. The icon of the site stands before each title. The first row shows the buttons for shuffle, previous, pause, next and like, and the volume slider](images/window.png)
 
 *The full window, with the mouse on the first row. The pictures on this page show made-up tabs.*
 
-![The ChromeMedia strip with one playing, one muted, one quiet and one paused tab, and the title of the song](images/strip.png)
+![The Cr24 Media strip with one playing, one muted, one quiet and one paused tab, and the title of the song](images/strip.png)
 
 *Collapsed to a strip at the top of the screen.*
 
 ## What it does
 
-- Lists every tab that is playing, with its title and site. For YouTube and YouTube Music it also shows the channel or artist and the cover picture.
+- Lists every tab that is playing, with its title, its site and the site's icon, as on the tab in Chrome. For YouTube and YouTube Music it also shows the channel or artist and the cover picture.
 - Goes to a tab with one click, even if its window is minimised.
 - Mutes and unmutes a single video or tab, or all tabs at once. A YouTube video is muted in its own player, so you see it on the page.
 - Pauses all YouTube and YouTube Music videos at once, and plays them again. Other sites keep playing.
@@ -44,7 +46,7 @@ The extension is not in the Chrome Web Store, so you load it from the folder you
 
 1. In Chrome, type `chrome://extensions` in the address bar and press Enter.
 2. Switch on **Developer mode** (top right).
-3. Click **Load unpacked** (top left) and choose the `extension` folder inside the `ChromeMedia` folder. The **Show the extension folder** button in the app shows you where it is.
+3. Click **Load unpacked** (top left) and choose the `extension` folder inside the `ChromeMedia` folder. The **Show the extension folder** button in the app shows you where it is. Cr24 Media then appears on the page, with a green triangle in a grey square as its icon.
 
 Now play something in Chrome. The tab appears in the app within a few seconds.
 
@@ -56,7 +58,7 @@ In the extension's **Details**, Chrome lists the permission to read your browsin
 
 1. Right-click the triangle next to the clock and choose **Exit**. Close Chrome too, because it uses one of the files.
 2. Extract the new ZIP file over the old folder and replace the files. Your settings are kept.
-3. Start `ChromeMedia.exe` and Chrome. On `chrome://extensions`, click the round arrow on the ChromeMedia card to reload the extension.
+3. Start `ChromeMedia.exe` and Chrome. On `chrome://extensions`, click the round arrow on the Cr24 Media card to reload the extension. If you come from a version before 1.16, the card is still called ChromeMedia until you do.
 
 If you move the folder, start the app once from its new place, and load the extension again from there.
 
@@ -85,7 +87,10 @@ Switch off **Start with Windows** in the app's settings, choose **Exit** next to
 | Move the window or strip | drag it | |
 | Change the width of the strip | drag its left or right end | |
 | Change the settings | the gear | |
-| Change the text size | the gear | `Ctrl` with `+`, `-` or `0` |
+| Go from the settings back to the list | the gear again | `Esc` |
+| Change the text size, from 12 to 20 | the gear | `Ctrl` with `+`, `-` or `0` |
+
+The settings fill the window. Every change is applied and saved at once.
 
 On YouTube and YouTube Music the loudspeaker of a row mutes the video in its own player, as the loudspeaker on the page does. On other sites, which the extension can't read, it mutes the whole tab, like **Mute site** in the menu of a Chrome tab. It is crossed out if either kind of mute is on, and unmuting ends both. **Mute all** works in the same way for each tab.
 
@@ -93,7 +98,9 @@ On YouTube and YouTube Music the loudspeaker of a row mutes the video in its own
 
 Muting all covers the tabs in the list at that moment, also the paused ones. Unmuting them again leaves muted what you had muted separately before. YouTube remembers that its player is muted, so a video that you open afterwards can start muted.
 
-YouTube and YouTube Music tabs show the cover picture of the video or song. Without a picture, a TV marks YouTube and a music note marks YouTube Music. A globe marks any other site. Incognito tabs never show a picture.
+The icon before each title is the one Chrome shows on the tab, so you can tell YouTube, YouTube Music and other sites apart at a glance. A site without an icon gets a globe.
+
+YouTube and YouTube Music tabs also show the cover picture of the video or song. Without a picture, a TV marks YouTube and a music note marks YouTube Music. A globe marks any other site. Incognito tabs never show a cover picture. In a narrow window all cover pictures are left out, so that the titles and buttons have room.
 
 The buttons press the page's own buttons, without bringing Chrome to the front. A button is left out if the page doesn't have it, such as **previous** for a video outside a playlist. A highlighted thumb means that you like the video already; click it to remove your like. A highlighted shuffle sign means that shuffle is on. Liking is real: it changes your YouTube account, and you need to be signed in.
 
@@ -107,13 +114,17 @@ Switch on **Keep space for the strip** in the settings. A band at the top of the
 
 If you also use [Claude Session Monitor](https://github.com/avatorl/ClaudeSessionMonitor) with this setting on the same monitor, both strips share one band. With or without it, the two strips never cover each other: one moves aside while there isn't enough room. Windows that reopen at a remembered place, or that you drag there, can still end up behind the strip.
 
+## The button in Chrome
+
+To see it, click the puzzle icon in Chrome's toolbar and pin **Cr24 Media**. Its triangle is about the page in front of you: grey at first, and green as soon as the page plays sound. It stays green when the sound is paused or muted, until you go to another page in that tab or reload it. The button only shows this; clicking it does nothing.
+
 ## The icon next to the clock
 
 The triangle is green with the number of playing tabs, orange if all sounding tabs are muted, and grey if nothing plays. If you don't see it, look behind the `^` arrow; you can drag it from there to the taskbar.
 
 ## Privacy
 
-The list of your tabs stays on your PC. The extension passes on only the title and site name of tabs that play sound, not full addresses, and only to the app. On YouTube and YouTube Music pages it also reads the channel or artist, the cover picture, the volume, whether the player is paused or muted, which buttons the player has, whether you like the video, and whether shuffle is on. It changes something there only when you use the slider or a button in the app: the volume and mute, what plays and in which order, or your like. It can't read pages of any other site. The app and the extension write nothing about your tabs to a file or log.
+The list of your tabs stays on your PC. The extension passes on only the title, site name and site icon of tabs that play sound, not full addresses, and only to the app. It reads the icons from the ones Chrome has already stored on your PC, so nothing is requested from the internet for them. On YouTube and YouTube Music pages it also reads the channel or artist, the cover picture, the volume, whether the player is paused or muted, which buttons the player has, whether you like the video, and whether shuffle is on. It changes something there only when you use the slider or a button in the app: the volume and mute, what plays and in which order, or your like. It can't read pages of any other site. The app and the extension write nothing about your tabs to a file or log.
 
 The extension uses the internet for one thing: it fetches the cover pictures of YouTube and YouTube Music tabs from Google's picture servers. Google can see these requests, as it does when you open the video itself. They contain no cookies and no information about your other tabs. For incognito tabs, no picture is fetched. The app opens this page in your browser if you click the version number in its settings.
 
@@ -131,7 +142,7 @@ The extension uses the internet for one thing: it fetches the cover pictures of 
 Chrome tabs -> extension -> relay (started by Chrome) -> named pipe -> app
 ```
 
-- **Extension** (`extension/`): Manifest V3, with the permissions `tabs`, `nativeMessaging` and `scripting`, and access to `www.youtube.com`, `music.youtube.com`, and Google's picture servers `i.ytimg.com` and `*.googleusercontent.com`. `youtube.js` runs only in the YouTube pages. The volume and the buttons go through YouTube's player controls and page, which are not officially documented for extensions. It reacts to Chrome's events and doesn't poll.
+- **Extension** (`extension/`): Manifest V3, with the permissions `tabs`, `nativeMessaging`, `scripting` and `favicon` (for the site icons), and access to `www.youtube.com`, `music.youtube.com`, and Google's picture servers `i.ytimg.com` and `*.googleusercontent.com`. `youtube.js` runs only in the YouTube pages. The volume and the buttons go through YouTube's player controls and page, which are not officially documented for extensions. It reacts to Chrome's events and doesn't poll.
 - **Relay** (`Relay/`): a tiny program without a window. Chrome starts one per profile and ends it when it closes. While the app isn't running, the relay waits.
 - **App**: WPF on .NET 10, without NuGet packages. Only programs of the same Windows user can connect to it.
 

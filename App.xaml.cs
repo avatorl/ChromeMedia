@@ -66,7 +66,7 @@ public partial class App : Application
     public string EmptyText => _bridge.Profiles.Count > 0 ? "No Chrome tab is playing sound."
         : !_chromeIsRunning ? "Chrome is closed. Tabs that play sound appear here once it is open."
         : StillConnecting ? "Connecting to Chrome…"
-        : "Chrome is open, but the ChromeMedia extension isn't connected.\n\n" +
+        : "Chrome is open, but the Cr24 Media extension isn't connected.\n\n" +
           "To install it, open chrome://extensions in Chrome, switch on Developer mode (top right), click \"Load unpacked\" and choose the extension folder. " +
           "Each Chrome profile needs it once.\n\nIf it is already installed, switch to another tab in Chrome to make it connect.";
 
@@ -81,7 +81,7 @@ public partial class App : Application
         // Windows doesn't let a normal program signal one that runs as administrator.
         catch (UnauthorizedAccessException)
         {
-            MessageBox.Show("ChromeMedia is already running as administrator. Exit it with its triangle icon next to the clock and start it again normally.", "ChromeMedia");
+            MessageBox.Show("Cr24 Media is already running as administrator. Exit it with its triangle icon next to the clock and start it again normally.", "Cr24 Media");
             Shutdown();
             return;
         }
@@ -148,7 +148,7 @@ public partial class App : Application
         try { _bridge.Start(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Say($"The connection to Chrome could not be opened. Exit ChromeMedia, start it again, and restart the PC if that doesn't help. (Details: {e.Message})");
+            Say($"The connection to Chrome could not be opened. Exit Cr24 Media, start it again, and restart the PC if that doesn't help. (Details: {e.Message})");
         }
     }
 
@@ -208,7 +208,8 @@ public partial class App : Application
     public void ShowWindow()
     {
         _strip!.Hide();
-        _window!.ShowInPlace();
+        _window!.ShowsSettings = false;
+        _window.ShowInPlace();
         // The list is not kept up to date while hidden.
         LookForChrome(redraw: false);
         _window.Refresh();
@@ -468,7 +469,7 @@ public partial class App : Application
     private void UpdateIcon(Snapshot snapshot)
     {
         int playing = snapshot.Count(TabState.Playing), muted = snapshot.Count(TabState.Muted);
-        string tip = snapshot.Profiles == 0 ? "ChromeMedia: not connected to Chrome" : $"ChromeMedia: {playing} playing, {muted} muted";
+        string tip = snapshot.Profiles == 0 ? "Cr24 Media: not connected to Chrome" : $"Cr24 Media: {playing} playing, {muted} muted";
         if (_tray!.Text != tip) _tray.Text = tip;
 
         // These are the dark-mode colours of Theme.Apply. Change them in both places.
