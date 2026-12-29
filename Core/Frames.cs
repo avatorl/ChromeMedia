@@ -5,7 +5,7 @@ using System.Buffers.Binary;
 using System.Diagnostics;
 using System.IO;
 
-namespace ChromeMedia.Core;
+namespace Cr24Media.Core;
 
 // Names that the relay and the app must agree on. They contain the number of the Windows sign-in session, so that two
 // people signed in to the same PC don't get in each other's way.
@@ -14,14 +14,15 @@ internal static class Names
     private static readonly int Session = GetSession();
     // Empty in normal use. Tests set this variable to get a channel of their own, apart from the app and the relays in real
     // use. A test copy of the app also keeps its own settings and leaves Chrome's registration alone.
-    public static readonly string Test = Environment.GetEnvironmentVariable("CHROMEMEDIA_TEST") ?? "";
+    public static readonly string Test = Environment.GetEnvironmentVariable("CR24MEDIA_TEST") ?? "";
 
     // The channel ("named pipe") between the relay and the app.
-    public static string Pipe => $"ChromeMedia.Relay.{Session}{Test}";
+    public static string Pipe => $"Cr24Media.Relay.{Session}{Test}";
 
     // The signal that is on while the app is running, so that a waiting relay needs no processor time.
-    public static string AppIsReady => @"Local\ChromeMedia.Ready" + Test;
+    public static string AppIsReady => @"Local\Cr24Media.Ready" + Test;
 
+    // Asks Windows for the number of the sign-in session in which this program runs.
     private static int GetSession()
     {
         using var me = Process.GetCurrentProcess();
@@ -29,6 +30,7 @@ internal static class Names
     }
 }
 
+// Reads and writes the messages themselves.
 internal static class Frames
 {
     // Far more than any real list of tabs. A larger number means that the two sides are out of step.

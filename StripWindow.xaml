@@ -1,5 +1,5 @@
 <!-- The collapsed view: a narrow glass strip at the top of the screen with the number of playing tabs. -->
-<Window x:Class="ChromeMedia.StripWindow"
+<Window x:Class="Cr24Media.StripWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Cr24 Media strip" WindowStyle="None" ResizeMode="NoResize" SizeToContent="WidthAndHeight"
@@ -82,6 +82,6 @@
         </DockPanel>
         <!-- The two ends, which change the width when they are dragged. Invisible, apart from the mouse pointer. -->
         <Thumb x:Name="LeftEnd" Style="{StaticResource End}" HorizontalAlignment="Left" />
-        <Thumb x:Name="RightEnd" Style="{StaticResource End}" HorizontalAlignment="Right" />
+        <Thumb Style="{StaticResource End}" HorizontalAlignment="Right" />
     </Grid>
 </Window>

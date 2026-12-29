@@ -2,7 +2,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace ChromeMedia.Core;
+namespace Cr24Media.Core;
 
 // Paused is only known for YouTube. Quiet means that nothing can be heard for another reason, or that the reason is unknown.
 public enum TabState { Playing, Paused, Muted, Quiet }
@@ -13,8 +13,9 @@ public sealed record MediaControls(bool Previous, bool Next, bool? Liked, bool? 
 
 // One tab as the extension reported it. QuietSinceUtc is empty while the tab plays.
 // Stays is true if it played long enough to be more than a short sound, so that it is kept while it is paused.
-// Channel, Player, Volume and Picture are only known for YouTube. Player is "playing", "paused" or "muted" (in the page's own
-// player), PlayerMuted says that the player is muted (also while paused), Volume is the position of its slider (0 to 100), and Picture is a small JPEG picture written as text (Base64).
+// Channel, Player, PlayerMuted, Volume, Picture and Controls are only known for YouTube. Player is "playing", "paused" or
+// "muted" (in the page's own player), PlayerMuted says that the player is muted (also while paused), Volume is the position
+// of its slider (0 to 100), and Picture is a small JPEG picture written as text (Base64).
 // Icon is the site's own icon, as in Chrome's tab: a small PNG picture written as text, or empty if there is none.
 public sealed record TabReport(int Id, string Title, string Channel, string Site, string Player, bool Muted, bool Incognito,
     DateTime SinceUtc, DateTime? QuietSinceUtc, bool Stays, int? Volume = null, string Picture = "",
@@ -58,7 +59,7 @@ public sealed record Snapshot(IReadOnlyList<PlayingTab> Tabs, int Profiles, Date
 {
     public static readonly Snapshot Empty = new([], 0, null);
 
-    // How many tabs are playing, muted or quiet.
+    // How many tabs are playing, paused, muted or quiet.
     public int Count(TabState state) => Tabs.Count(t => t.State == state);
 
     // True if there are tabs and all of them are muted, in either way. Then the "mute all" button brings the sound back instead.
@@ -139,8 +140,9 @@ internal static class Messages
         catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentOutOfRangeException) { return null; }
     }
 
-    // Writes a request to the extension: "show", "mute" or "unmute" a tab, "muteplayer" or "unmuteplayer" (the page's own mute), set its "volume" to a value from 0 to 100, or
-    // "play", "pause", "previous", "next", "like", "unlike", "shuffle" or "unshuffle" in a YouTube tab.
+    // Writes a request to the extension. It can "show", "mute" or "unmute" a tab. In a YouTube tab it can also "muteplayer" or
+    // "unmuteplayer" (the page's own mute), set the "volume" to a value from 0 to 100, or press a button: "play", "pause",
+    // "previous", "next", "like", "unlike", "shuffle" or "unshuffle".
     public static byte[] Write(string what, int tab, int? value = null) => JsonSerializer.SerializeToUtf8Bytes(new Request(what, tab, value), Format);
 
     // Turns the browser's way of writing a time into .NET's.

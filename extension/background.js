@@ -1,11 +1,12 @@
-// The whole extension: tells the Cr24 Media app which tabs are playing sound, and does what the app asks
-// (go to a tab, mute it, unmute it, and in YouTube tabs mute or unmute the player itself, change the volume, play, pause, skip, shuffle or like). It talks to the small relay program on this PC.
+// The main part of the extension: tells the Cr24 Media app which tabs are playing sound, and does what the app asks. It goes
+// to a tab, mutes and unmutes it, and in YouTube tabs it mutes or unmutes the player itself, changes the volume, plays, pauses,
+// skips, shuffles or likes, with the help of youtube.js. It talks to the small relay program on this PC.
 // Its button in Chrome's toolbar shows whether the page in front has played sound.
 // Its only requests to the internet fetch the cover pictures of YouTube tabs from Google's picture servers. The icons of the
 // sites come from Chrome's own store on this PC.
 
 // The name under which the app registers its relay program with Chrome.
-const RELAY = "chromemedia.relay";
+const RELAY = "cr24media.relay";
 // A tab that played for at least this long is music, a video or a call, and is reported until it is closed.
 // Anything shorter, such as a message tone, is reported for one more minute; the app decides how much of that it shows.
 const LONG_SOUND_MS = 5_000;
@@ -188,7 +189,8 @@ async function fetchPicture(address) {
 
 // Runs inside a YouTube page, as part of the page, because only there YouTube's own player controls can be reached. They
 // are not officially documented for this use. With a number it first moves the player's volume slider there (0 to 100). With
-// "mute" it mutes the player so that its own loudspeaker shows it. With "unmute" it ends that mute, and turns the volume up to a quarter if it was at zero.
+// "mute" it mutes the player so that its own loudspeaker shows it. With "unmute" it ends that mute, and turns the volume up
+// to a quarter if it was at zero.
 // Returns the slider's position, or null if the page has no such player; the app then shows no slider.
 async function playerVolume(wanted) {
   const all = [...document.querySelectorAll(".html5-video-player")].filter(p => typeof p.getVolume === "function");
@@ -295,8 +297,10 @@ async function obey(message) {
 chrome.runtime.onMessage.addListener((message, sender) => {
   if (message.type !== "player" || !sender.tab) return;
   const id = sender.tab.id;
-  players.set(id, { channel: message.channel, player: message.player, playerMuted: message.playerMuted ?? false, picture: message.picture ?? "", controls: message.controls ?? null, volume: players.get(id)?.volume ?? null });
-  if (heard.has(id) || message.player === "muted") report();
+  const { channel, player, playerMuted, picture, controls } = message;
+  // The volume is read separately below. Until then the last known one stays.
+  players.set(id, { channel, player, playerMuted, picture, controls, volume: players.get(id)?.volume ?? null });
+  if (heard.has(id) || player === "muted") report();
   // The page may be closing or showing an error. Then the volume just stays unknown.
   volumeOf(id).catch(() => {});
 });
@@ -339,7 +343,9 @@ function watchSound(id, change, tab) {
 chrome.tabs.onUpdated.addListener((id, change, tab) => {
   connect();
   watchSound(id, change, tab);
-  if ("audible" in change || "mutedInfo" in change || (heard.has(id) && ("title" in change || "url" in change || ("favIconUrl" in change && !icons.get(siteOf(tab.url)))))) report();
+  const sound = "audible" in change || "mutedInfo" in change;
+  const missingIcon = "favIconUrl" in change && !icons.get(siteOf(tab.url));
+  if (sound || (heard.has(id) && ("title" in change || "url" in change || missingIcon))) report();
 });
 // A closed tab leaves the list at once.
 chrome.tabs.onRemoved.addListener(id => { if (heard.has(id)) report(); });

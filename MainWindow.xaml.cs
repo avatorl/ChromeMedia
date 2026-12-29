@@ -7,9 +7,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
-using ChromeMedia.Core;
+using System.Windows.Threading;
+using Cr24Media.Core;
 
-namespace ChromeMedia;
+namespace Cr24Media;
 
 public partial class MainWindow : Window
 {
@@ -19,6 +20,7 @@ public partial class MainWindow : Window
     private Area? _putAt;
     // Set when the monitors changed while the window was open: Windows may have moved it, so its place is not the user's choice.
     private bool _movedByWindows;
+    private bool _showsSettings;
 
     // Prepares the window: the list, the settings panel, and the reactions to messages from Windows.
     public MainWindow()
@@ -109,7 +111,7 @@ public partial class MainWindow : Window
         if (appears && target is { } wanted)
         {
             PutBack(wanted);
-            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () => PutBack(wanted));
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, () => PutBack(wanted));
         }
         if (appears) (_putAt, _movedByWindows) = (target ?? CurrentPlace().Place, false);
     }
@@ -220,7 +222,7 @@ public partial class MainWindow : Window
             : $"{playing} playing" + (muted > 0 ? $"  ·  {muted} muted" : "") + (_snapshot.Profiles > 1 ? $"  ·  {_snapshot.Profiles} Chrome profiles" : ""));
     }
 
-    // Clicks in the list: on a row, on its loudspeaker, on "pause all" and "mute all", and on the button that helps to install the extension.
+    // A click on a row goes to its tab.
     private void RowClicked(object sender, MouseButtonEventArgs e)
     {
         if (sender is ListBoxItem { DataContext: Row row }) App.GoTo(row.Tab);
@@ -235,23 +237,21 @@ public partial class MainWindow : Window
     private void NextClicked(object sender, RoutedEventArgs e) => Control(sender, _ => "next");
     private void PlayClicked(object sender, RoutedEventArgs e) => Control(sender, row => row.Paused ? "play" : "pause");
     private void LikeClicked(object sender, RoutedEventArgs e) => Control(sender, row => row.Liked ? "unlike" : "like");
-
     private void ShuffleClicked(object sender, RoutedEventArgs e) => Control(sender, row => row.Shuffled ? "unshuffle" : "shuffle");
 
+    // Finds the row that the clicked button belongs to, and passes on what "what" says for it.
     private static void Control(object sender, Func<Row, string> what)
     {
         if (sender is Button { DataContext: Row row }) App.Control(row.Tab, what(row));
     }
 
+    // The loudspeaker of a row.
     private void MuteClicked(object sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: Row row }) App.ToggleMute(row.Tab);
     }
 
-    private void PauseAllClicked(object sender, RoutedEventArgs e) => App.TogglePauseAll();
-
-    private void MuteAllClicked(object sender, RoutedEventArgs e) => App.ToggleMuteAll();
-
+    // The button that helps to install the extension. It is only there while the extension is missing.
     private void ShowExtensionClicked(object sender, RoutedEventArgs e) => App.ShowExtensionFolder();
 
     // Keyboard control while this window is in use.
@@ -290,8 +290,6 @@ public partial class MainWindow : Window
     // Puts the keyboard in the list, so that number keys and arrows work at once.
     public void FocusList() => List.Focus();
 
-    private bool _showsSettings;
-
     // Whether the settings fill the window. The list behind them stays as it is and comes back when they are closed. Opening
     // the window from the strip or the tray closes them too.
     public bool ShowsSettings
@@ -322,15 +320,16 @@ public partial class MainWindow : Window
     // The version number at the top of the settings.
     private void VersionClicked(object sender, RoutedEventArgs e) => App.ShowProjectPage();
 
-    // The buttons in the title bar.
+    // The buttons in the title bar, from left to right.
+    private void PauseAllClicked(object sender, RoutedEventArgs e) => App.TogglePauseAll();
+    private void MuteAllClicked(object sender, RoutedEventArgs e) => App.ToggleMuteAll();
     private void SettingsClicked(object sender, RoutedEventArgs e) => ToggleSettings();
     private void CollapseClicked(object sender, RoutedEventArgs e) => App.Collapse();
     private void HideClicked(object sender, RoutedEventArgs e) => Conceal();
 
-    // The choice buttons carry the name of the setting's value in their Tag.
+    // The choices of colours and shortcut. Each button carries the name of the setting's value in its Tag.
     private void ThemeChosen(object sender, RoutedEventArgs e) =>
         Settings.Current.Theme = Enum.Parse<ThemeChoice>((string)((RadioButton)sender).Tag);
-
     private void ShortcutChosen(object sender, RoutedEventArgs e) =>
         Settings.Current.Shortcut = Enum.Parse<ShortcutChoice>((string)((RadioButton)sender).Tag);
 

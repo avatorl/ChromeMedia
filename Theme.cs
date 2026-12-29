@@ -5,7 +5,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using Microsoft.Win32;
 
-namespace ChromeMedia;
+namespace Cr24Media;
 
 // What a coloured status mark (a triangle) stands for. The list and the strip use the same colours. The tray icon always
 // uses the dark-mode ones, which App.UpdateIcon repeats.

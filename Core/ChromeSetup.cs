@@ -5,14 +5,14 @@ using System.Security;
 using System.Text.Json;
 using Microsoft.Win32;
 
-namespace ChromeMedia.Core;
+namespace Cr24Media.Core;
 
 public static class ChromeSetup
 {
     // The ID that Chrome works out from the "key" in extension\manifest.json. If the key changes, this must change too.
     public const string ExtensionId = "aocacejlfgocpgjhlfhilhbnikndkkmo";
 
-    private const string RelayName = "chromemedia.relay";
+    private const string RelayName = "cr24media.relay";
     private const string RegistryKey = @"Software\Google\Chrome\NativeMessagingHosts\" + RelayName;
 
     // Registers the relay with Chrome for the current user. Does nothing if that is already right.
@@ -21,9 +21,9 @@ public static class ChromeSetup
     // to this app only, so nothing of another program can be overwritten.
     public static string? Register(string folder)
     {
-        string relay = Path.Combine(AppContext.BaseDirectory, "ChromeMediaRelay.exe"), file = Path.Combine(folder, RelayName + ".json");
+        string relay = Path.Combine(AppContext.BaseDirectory, "Cr24MediaRelay.exe"), file = Path.Combine(folder, RelayName + ".json");
         if (!File.Exists(relay))
-            return "A part of Cr24 Media is missing (ChromeMediaRelay.exe), so Chrome can't connect. Please install or build the app again.";
+            return "A part of Cr24 Media is missing (Cr24MediaRelay.exe), so Chrome can't connect. Please install or build the app again.";
         try
         {
             string wanted = JsonSerializer.Serialize(new

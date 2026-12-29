@@ -1,9 +1,9 @@
-// Passes messages between the extension in Chrome and the ChromeMedia app.
+// Passes messages between the extension in Chrome and the Cr24 Media app.
 // Chrome starts this program and ends the connection when Chrome or the extension stops; the app comes and goes on its own.
 // While the app isn't running, the relay just waits for it and remembers the newest list of tabs.
 // It writes nothing to a file or log, and nothing but messages to its output, because Chrome reads that.
 using System.IO.Pipes;
-using ChromeMedia.Core;
+using Cr24Media.Core;
 
 Stream fromChrome = Console.OpenStandardInput(), toChrome = Console.OpenStandardOutput();
 // Only one message at a time may be written to the app.

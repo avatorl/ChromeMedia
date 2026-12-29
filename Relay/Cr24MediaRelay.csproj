@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Version>1.0.0</Version>
     <!-- Keeps folder names of the PC it was built on out of the program. -->
-    <PathMap>$([System.IO.Path]::GetDirectoryName($(MSBuildProjectDirectory)))=ChromeMedia</PathMap>
+    <PathMap>$([System.IO.Path]::GetDirectoryName($(MSBuildProjectDirectory)))=Cr24Media</PathMap>
     <DebugType>none</DebugType>
     <InvariantGlobalization>true</InvariantGlobalization>
     <UseSystemResourceKeys>true</UseSystemResourceKeys>

@@ -10,21 +10,29 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shapes;
-using ChromeMedia.Core;
+using System.Windows.Threading;
+using Cr24Media.Core;
+using Forms = System.Windows.Forms;
 
-namespace ChromeMedia;
+namespace Cr24Media;
 
 public partial class StripWindow : Window
 {
     private Snapshot _snapshot = Snapshot.Empty;
+    // Everything visible at the last drawing, to notice whether anything changed.
+    private object? _shown;
+    // When the strip was last shown, see JustAppeared.
+    private long _appearedAt;
+    // True while the user moves the strip or changes its width. The strip must not move by itself then.
     private bool _dragging;
+    // Where the mouse and the strip were when the user began to drag one of its ends.
+    private int _mouseAtStart;
+    private Area _placeAtStart;
+    // Waits until the monitors have settled after a change before the strip is drawn afresh.
+    private DispatcherTimer? _redraw;
 
     // Knows where the strip of the other app is, so that they don't cover each other.
     public StripBand? Band { get; set; }
-
-    // Everything visible at the last drawing, to notice whether anything changed.
-    private object? _shown;
-    private long _appearedAt;
 
     // Prepares the strip and gives it the glass look as soon as Windows has created it.
     public StripWindow()
@@ -101,12 +109,13 @@ public partial class StripWindow : Window
     // land on it and undo the first, so clicks are ignored for half a second.
     private bool JustAppeared => Environment.TickCount64 - _appearedAt < 500;
 
-    // The pause and loudspeaker buttons at the right end.
+    // The pause button at the right end.
     private void PauseAllClicked(object sender, RoutedEventArgs e)
     {
         if (!JustAppeared) App.TogglePauseAll();
     }
 
+    // The loudspeaker button at the right end.
     private void MuteAllClicked(object sender, RoutedEventArgs e)
     {
         if (!JustAppeared) App.ToggleMuteAll();
@@ -146,19 +155,15 @@ public partial class StripWindow : Window
     // How many real pixels one of WPF's units has on this monitor.
     private double Scale => VisualTreeHelper.GetDpi(this).DpiScaleX;
 
-    // Dragging an end of the strip: where the mouse and the strip were at the start. Real screen positions are used, because
-    // positions within the strip shift while it changes.
-    private int _mouseAtStart;
-    private Area _placeAtStart;
-
-    private void EndPressed(object sender, DragStartedEventArgs e) => StartResize(System.Windows.Forms.Cursor.Position.X);
-    private void EndMoved(object sender, DragDeltaEventArgs e) => Resize(sender == LeftEnd, System.Windows.Forms.Cursor.Position.X);
+    // Dragging an end of the strip. The mouse's real position on the screen is used, because positions within the strip shift
+    // while it changes.
+    private void EndMoved(object sender, DragDeltaEventArgs e) => Resize(sender == LeftEnd, Forms.Cursor.Position.X);
     private void EndReleased(object sender, DragCompletedEventArgs e) => FinishResize(sender == LeftEnd);
 
-    private void StartResize(int mouse)
+    private void EndPressed(object sender, DragStartedEventArgs e)
     {
         _dragging = true;
-        (_mouseAtStart, _placeAtStart) = (mouse, Desktop.PlaceOf(this));
+        (_mouseAtStart, _placeAtStart) = (Forms.Cursor.Position.X, Desktop.PlaceOf(this));
     }
 
     // Follows the mouse. The other end stays where it is, and the end being dragged stops at the edge of the monitor.
@@ -215,8 +220,9 @@ public partial class StripWindow : Window
     // Notes the strip's place in the settings, so it returns there after a restart.
     private static void RememberPlace(int left, int top) => (Settings.Current.StripLeft, Settings.Current.StripTop) = (left, top);
 
-    // The strip changes its size with the text size, the user's choice of width and the monitor's scaling. Windows sends this message once the strip really has its new size. WPF's
-    // own "SizeChanged" comes too early: the old width would be used, and a growing strip would stick out of the screen.
+    // Keeps the strip in its place when its size or the monitors change. Its size changes with the text size, the user's
+    // choice of width and the monitor's scaling. Windows sends this message once the strip really has its new size. WPF's own
+    // "SizeChanged" comes too early: the old width would be used, and a growing strip would stick out of the screen.
     private IntPtr FollowSize(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         const int moved = 0x0003, resized = 0x0005, displayChanged = 0x007E, scalingChanged = 0x02E0;
@@ -224,12 +230,9 @@ public partial class StripWindow : Window
         // Something else can move the strip too: Windows pushes windows out of the band while monitors disconnect and
         // return, for example after standby. Such a move is undone. The strip's own moves end here without a change.
         // Moved right after this message, because Windows is still busy with the window.
-        if (message is moved or resized) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Send, StayInPlace);
+        if (message is moved or resized) Dispatcher.BeginInvoke(DispatcherPriority.Send, StayInPlace);
         return IntPtr.Zero;
     }
-
-    // Waits until the monitors have settled after a change before the strip is drawn afresh.
-    private System.Windows.Threading.DispatcherTimer? _redraw;
 
     // After a monitor was disconnected and connected again, the strip can keep a picture made for the other monitor:
     // parts of it are missing, or it is stretched with too large text, although its size is right. Hiding the window for
@@ -256,9 +259,6 @@ public partial class StripWindow : Window
         _redraw.Start();
     }
 
-    // Asks Windows to hide or show a window, without WPF treating the strip as closed or reopened.
-    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int how);
-
     // Puts the strip where the user left it, against the top edge of that monitor. It moves aside only as far and as long
     // as needed: when it is too wide for that place, or while the monitor is disconnected.
     public void StayInPlace()
@@ -267,10 +267,13 @@ public partial class StripWindow : Window
         // The strip may have come to a wider or narrower monitor.
         SetWidth();
         UpdateLayout();
-        var now = Desktop.PlaceOf(this);
-        var (x, y) = Placement.Strip(left, top, now.Width, [StripBand.AreaAt(left, top)], StripBand.GapAt(left, top));
+        Area now = Desktop.PlaceOf(this), monitor = StripBand.AreaAt(left, top);
+        int x = Placement.Strip(left, now.Width, monitor, StripBand.GapAt(left, top)), y = monitor.Top;
         // The saved place stays the goal, so the strip returns to it when the other one no longer needs the room.
         if (Band != null) x = Band.MakeRoom(x, y, IsVisible ? now.Width : 0);
         if ((now.Left, now.Top) != (x, y)) Desktop.Move(this, new(x, y, x, y), keepSize: true);
     }
+
+    // Asks Windows to hide or show a window, without WPF treating the strip as closed or reopened.
+    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int how);
 }

@@ -1,5 +1,5 @@
 // Decides where a window may go, in screen pixels. Only calculations, so they can be checked without real monitors.
-namespace ChromeMedia.Core;
+namespace Cr24Media.Core;
 
 // A rectangle on the desktop. All monitors share one coordinate system, so positions can be negative.
 public readonly record struct Area(int Left, int Top, int Right, int Bottom)
@@ -30,14 +30,10 @@ public static class Placement
         return new(left, top, left + width, top + height);
     }
 
-    // Returns where the strip goes: at the top edge of the monitor that holds the wanted point, or of the nearest one,
-    // moved sideways only as far as needed to be completely visible, with "gap" pixels between it and the edges.
-    public static (int Left, int Top) Strip(int left, int top, int width, IReadOnlyList<Area> monitors, int gap)
-    {
-        if (monitors.Count == 0) return (left, top);
-        var m = Nearest(left, top, monitors);
-        return (Math.Max(m.Left + gap, Math.Min(left, m.Right - gap - width)), m.Top);
-    }
+    // Returns how far left the strip goes on its monitor: where the user wants it, moved sideways only as far as needed to be
+    // completely visible, with "gap" pixels between it and the edges.
+    public static int Strip(int left, int width, Area monitor, int gap) =>
+        Math.Max(monitor.Left + gap, Math.Min(left, monitor.Right - gap - width));
 
     // Puts two strips on one monitor next to each other, "gap" pixels apart. "first" is the one that wants to be further
     // left. If they would overlap, the second moves to the right; if there is no room, the first moves to the left. Both apps

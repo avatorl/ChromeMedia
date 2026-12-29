@@ -3,10 +3,10 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
-using ChromeMedia.Core;
+using Cr24Media.Core;
 using Forms = System.Windows.Forms;
 
-namespace ChromeMedia;
+namespace Cr24Media;
 
 public static class Desktop
 {

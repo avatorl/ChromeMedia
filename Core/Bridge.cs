@@ -2,7 +2,7 @@
 using System.IO;
 using System.IO.Pipes;
 
-namespace ChromeMedia.Core;
+namespace Cr24Media.Core;
 
 public sealed class Bridge : IDisposable
 {
@@ -97,7 +97,8 @@ public sealed class Bridge : IDisposable
         if (!_stop.IsCancellationRequested) Changed?.Invoke();
     }
 
-    // Asks a profile's extension to "show", "mute" or "unmute" a tab, to set its "volume" to a value, or to use a YouTube button. Returns false if that profile is no longer connected.
+    // Sends a request about a tab to the extension of its profile. Messages.Write lists the requests; only "volume" has a
+    // value. Returns false if that profile is no longer connected.
     public async Task<bool> AskAsync(int profile, string what, int tab, int? value = null)
     {
         Link? link;

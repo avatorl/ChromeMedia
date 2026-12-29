@@ -10,7 +10,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Threading;
-using ChromeMedia.Core;
+using Cr24Media.Core;
 using Microsoft.Win32;
 using Drawing = System.Drawing;
 using Forms = System.Windows.Forms;
@@ -19,12 +19,12 @@ using Forms = System.Windows.Forms;
 // folder first, where a harmful file with the same name could be waiting, for example among downloads.
 [assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
-namespace ChromeMedia;
+namespace Cr24Media;
 
 public partial class App : Application
 {
     // The signal by which a second start asks the running copy to show its window.
-    private static readonly string InstanceName = @"Local\ChromeMedia.Show" + Names.Test;
+    private static readonly string InstanceName = @"Local\Cr24Media.Show" + Names.Test;
     // The number by which Windows reports that the shortcut was pressed.
     private const int ToggleKey = 1;
     private readonly Bridge _bridge = new();
@@ -48,6 +48,8 @@ public partial class App : Application
     private bool _chromeIsRunning;
     // When the connection was lost or the app started. An installed extension usually connects within two seconds.
     private long _unconnectedSince = Environment.TickCount64;
+    // The volume last chosen for a tab and not sent yet. While a tab is in here, a round of SetVolume is busy with it.
+    private readonly Dictionary<string, int?> _volumes = [];
     // The colour and number in the tray icon now. It is only drawn again when they change.
     private (Drawing.Color, int)? _iconShown;
 
@@ -250,16 +252,14 @@ public partial class App : Application
             if (!await _bridge.AskAsync(tab.Profile, what, tab.Tab.Id)) { SayDisconnected(); return; }
     }
 
-    // Asks a YouTube tab to "play", "pause", "previous", "next", "like", "unlike", "shuffle" or "unshuffle". The answer is the tab's next report.
+    // Asks a YouTube tab to "play", "pause", "previous", "next", "like", "unlike", "shuffle" or "unshuffle". The answer is
+    // the tab's next report.
     public async void Control(PlayingTab tab, string what)
     {
         // Playing or pausing one video is the user's own choice for it.
         if (what is "play" or "pause") _pausedByButton.Remove(tab.Key);
         if (!await _bridge.AskAsync(tab.Profile, what, tab.Tab.Id)) SayDisconnected();
     }
-
-    // The volume last chosen for a tab and not sent yet. While a tab is in here, a round of SetVolume is busy with it.
-    private readonly Dictionary<string, int?> _volumes = [];
 
     // Moves the volume of a YouTube player. Dragging the slider gives many values; the newest one is sent about 20 times a
     // second and those in between are skipped.
@@ -307,7 +307,8 @@ public partial class App : Application
         if (answered.Contains(false)) SayDisconnected();
     }
 
-    // Gives a "pause all" button the icon and explanation for the current list. Without any YouTube tab it is greyed out, and without any tabs hidden.
+    // Gives a "pause all" button the icon and explanation for the current list. Without any YouTube tab it is greyed out,
+    // and without any tabs it is hidden.
     public static void ShowPauseAll(Button button, Snapshot snapshot)
     {
         button.Visibility = snapshot.Tabs.Count == 0 ? Visibility.Collapsed : Visibility.Visible;

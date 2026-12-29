@@ -2,10 +2,10 @@
 // The exit code is the number of failures. The app can keep running: the tests use a channel of their own.
 using System.Diagnostics;
 using System.Text;
-using ChromeMedia.Core;
+using Cr24Media.Core;
 
 // Must come before anything else. The relays started below inherit it.
-Environment.SetEnvironmentVariable("CHROMEMEDIA_TEST", ".test");
+Environment.SetEnvironmentVariable("CR24MEDIA_TEST", ".test");
 
 int failures = 0;
 void Check(bool good, string what)
@@ -57,8 +57,15 @@ Check(stopped.AllPaused && Ids(stopped.ForPauseAll(new HashSet<string> { "1/1" }
 var inPlayer = List(100, 10, new ProfileReport(1, [Tab(1, 1) with { Player = "muted", PlayerMuted = true }, Tab(2, 2, muted: true)]));
 Check(inPlayer.AllMuted && Ids(inPlayer.ForMuteAll(new HashSet<string>())) == "1,2", "a video muted in its player counts as muted");
 
-// --- Two strips on one monitor ---
+// --- Places for the window and the strip ---
 var area = new Area(0, 0, 1920, 1032);
+Area[] monitors = [area, new(1920, 0, 3840, 1032)];
+Check(Placement.Fit(new(2000, 100, 2800, 600), monitors) == new Area(2000, 100, 2800, 600), "a window that can be reached stays where it is");
+Check(Placement.Fit(new(2000, 100, 2800, 600), [area]) == new Area(1120, 100, 1920, 600), "a window comes back into view if its monitor is gone");
+Check(Placement.Fit(new(-5000, -5000, 5000, 5000), [area]) == area, "a window larger than the monitor gets the size of the monitor");
+Check(Placement.Strip(700, 600, area, 5) == 700 && Placement.Strip(1800, 600, area, 5) == 1315 && Placement.Strip(-50, 600, area, 5) == 5, "the strip stays where it is wanted, or moves just far enough to be visible");
+
+// --- Two strips on one monitor ---
 Check(Placement.SideBySide((100, 400), (600, 500), area, 5) == (100, 600), "two strips with enough room keep their places");
 Check(Placement.SideBySide((100, 400), (450, 500), area, 5) == (100, 505), "the right strip makes room");
 Check(Placement.SideBySide((1000, 400), (1300, 600), area, 5) == (910, 1315), "at the right edge the left strip makes room");
@@ -86,7 +93,7 @@ var buttons = Messages.ReadTabs(Bytes("""{"type":"tabs","tabs":[{"id":1,"since":
 Check(buttons is [{ Controls: { Previous: false, Next: true, Liked: null, Shuffled: true } }, { Controls: null }, { Controls: null }], "the buttons of a YouTube player are read, also when there are none");
 
 // --- The real relay, started the way Chrome does it ---
-Process StartRelay() => Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "ChromeMediaRelay.exe"), "chrome-extension://test/")
+Process StartRelay() => Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Cr24MediaRelay.exe"), "chrome-extension://test/")
     { RedirectStandardInput = true, RedirectStandardOutput = true, UseShellExecute = false })!;
 byte[] TabsMessage(int id) => Bytes($$"""{"type":"tabs","tabs":[{"id":{{id}},"title":"T","site":"s","muted":false,"incognito":false,"since":1,"quietSince":null}]}""");
 // Waits until something is true, for at most a few seconds.

@@ -5,7 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace ChromeMedia;
+namespace Cr24Media;
 
 public enum ThemeChoice { Automatic, Dark, Light }
 
@@ -25,7 +25,7 @@ public sealed class Settings : INotifyPropertyChanged
 
     private static readonly JsonSerializerOptions Format = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
     // The app's own folder. The small file that tells Chrome about the relay is kept here too.
-    public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ChromeMedia" + Core.Names.Test);
+    public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Cr24Media" + Core.Names.Test);
     private static readonly string FilePath = Path.Combine(Folder, "settings.json");
 
     public static Settings Current { get; private set; } = new();
@@ -47,8 +47,12 @@ public sealed class Settings : INotifyPropertyChanged
     private double? _stripWidth;
     private SavedPlace? _windowPlace;
 
+    // Dark, light, or the same as Windows.
     public ThemeChoice Theme { get => _theme; set => Set(ref _theme, value); }
+    // The keys that show or collapse the window from any program.
     public ShortcutChoice Shortcut { get => _shortcut; set => Set(ref _shortcut, value); }
+
+    // The text size in the window and the strip, in whole steps. Everything else grows with it.
     public double FontSize { get => _fontSize; set => Set(ref _fontSize, Math.Clamp(Math.Round(value), SmallestFont, LargestFont)); }
 
     // From 0 (solid) to 100 (clearest glass).
@@ -56,11 +60,15 @@ public sealed class Settings : INotifyPropertyChanged
 
     // Whether other windows open below the strip instead of behind it. See StripBand.cs.
     public bool KeepSpace { get => _keepSpace; set => Set(ref _keepSpace, value); }
+
+    // Whether the full window stays in front of other windows. The strip always does.
     public bool AlwaysOnTop { get => _alwaysOnTop; set => Set(ref _alwaysOnTop, value); }
 
     // How many seconds a tab stays in the list after a short sound, such as a message tone; 0 removes it at once.
     // Tabs that played for longer stay until they are closed.
     public int KeepQuietSeconds { get => _keepQuietSeconds; set => Set(ref _keepQuietSeconds, (int)Math.Clamp(value, 0, LongestKeepQuiet)); }
+
+    // Whether the full window makes way for the strip after the user went to a tab.
     public bool CollapseAfterSwitch { get => _collapseAfterSwitch; set => Set(ref _collapseAfterSwitch, value); }
 
     // Whether Windows starts the app at sign-in. Kept in Windows' own startup list, not in the settings file.

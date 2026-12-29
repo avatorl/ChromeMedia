@@ -8,6 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\Core\*.cs" LinkBase="Core" />
-    <ProjectReference Include="..\Relay\ChromeMediaRelay.csproj" />
+    <ProjectReference Include="..\Relay\Cr24MediaRelay.csproj" />
   </ItemGroup>
 </Project>

@@ -4,7 +4,7 @@
 
 It is free and open source, and has two parts that work together: a small Windows app that shows the list, and a Chrome extension that tells the app which tabs are playing. You need both, and both are in the same download. See [Install](#install).
 
-It was called ChromeMedia before version 1.16. The files and folders still have that name. The new one comes from chromium, the chemical element with the symbol Cr and the number 24.
+The name comes from chromium, the chemical element with the symbol Cr and the number 24.
 
 ![The Cr24 Media window with five tabs: two playing, one paused, one muted and one muted in the player. The icon of the site stands before each title. The first row shows the buttons for shuffle, previous, pause, next and like, and the volume slider](images/window.png)
 
@@ -25,7 +25,7 @@ It was called ChromeMedia before version 1.16. The files and folders still have 
 - Opens from any program with `Ctrl+Alt+Page Up`, or from its triangle icon next to the clock.
 - Combines several Chrome profiles in one list.
 
-Paused and muted tabs stay in the list until you close them or go to another site. Only tabs that made a short sound (under 5 seconds), such as a message tone, leave by themselves after 10 seconds. You can change that time in the settings.
+Paused and quiet tabs stay in the list until you close them or go to another site in them. A tab that is muted as a whole stays even then, so that you can unmute it. Only tabs that made a short sound (under 5 seconds), such as a message tone, leave by themselves after 10 seconds. You can change that time in the [settings](#settings).
 
 ## Install
 
@@ -33,10 +33,10 @@ You need Windows 11 and Google Chrome (version 111 or newer). Nothing else has t
 
 ### 1. The app
 
-1. Download `ChromeMedia-<version>.zip` from the [latest release](../../releases/latest). It contains both the app and the Chrome extension.
+1. Download `Cr24Media-<version>.zip` from the [latest release](../../releases/latest). It contains both the app and the Chrome extension.
 2. Right-click the ZIP file and choose **Properties**. If there is an **Unblock** box at the bottom, tick it and click **OK**. Windows marks every download this way, and the mark could get in the way later. Do this only for files from a page you trust.
 3. Right-click the ZIP file, choose **Extract All** and pick a folder where the app can stay, for example `Documents\Apps`. Keep the files together: the app needs all of them.
-4. Open the new `ChromeMedia` folder and start `ChromeMedia.exe`. This also tells Chrome where to find the app.
+4. Open the new `Cr24Media` folder and start `Cr24Media.exe`. This also tells Chrome where to find the app.
 
 If Windows shows "Windows protected your PC", that is because the app is not signed with a paid certificate. If you downloaded it from this page, click **More info**, then **Run anyway**.
 
@@ -46,7 +46,7 @@ The extension is not in the Chrome Web Store, so you load it from the folder you
 
 1. In Chrome, type `chrome://extensions` in the address bar and press Enter.
 2. Switch on **Developer mode** (top right).
-3. Click **Load unpacked** (top left) and choose the `extension` folder inside the `ChromeMedia` folder. The **Show the extension folder** button in the app shows you where it is. Cr24 Media then appears on the page, with a green triangle in a grey square as its icon.
+3. Click **Load unpacked** (top left) and choose the `extension` folder inside the `Cr24Media` folder. The **Show the extension folder** button in the app shows you where it is. Cr24 Media then appears on the page, with a green triangle in a grey square as its icon.
 
 Now play something in Chrome. The tab appears in the app within a few seconds.
 
@@ -58,25 +58,32 @@ In the extension's **Details**, Chrome lists the permission to read your browsin
 
 1. Right-click the triangle next to the clock and choose **Exit**. Close Chrome too, because it uses one of the files.
 2. Extract the new ZIP file over the old folder and replace the files. Your settings are kept.
-3. Start `ChromeMedia.exe` and Chrome. On `chrome://extensions`, click the round arrow on the Cr24 Media card to reload the extension. If you come from a version before 1.16, the card is still called ChromeMedia until you do.
+3. Start `Cr24Media.exe` and Chrome. On `chrome://extensions`, click the round arrow on the Cr24 Media card to reload the extension.
+
+**From version 1.16 or older**, whose files had another name, install this version like a new app:
+
+1. In the old app, switch off **Start with Windows** in the settings. Then right-click the triangle next to the clock and choose **Exit**.
+2. Extract the new ZIP file next to the old folder, start `Cr24Media.exe` and choose your settings again.
+3. On `chrome://extensions`, click **Load unpacked** and choose the `extension` folder inside the new `Cr24Media` folder. It replaces the old extension. Do this in every Chrome profile that has it.
+4. Close Chrome once and delete the old folder.
 
 If you move the folder, start the app once from its new place, and load the extension again from there.
 
 ### Remove
 
-Switch off **Start with Windows** in the app's settings, choose **Exit** next to the clock, remove the extension on `chrome://extensions`, and close Chrome. Then delete the `ChromeMedia` folder, and the folder `%APPDATA%\ChromeMedia` with the settings.
+Switch off **Start with Windows** in the app's settings, choose **Exit** next to the clock, remove the extension on `chrome://extensions`, and close Chrome. Then delete the `Cr24Media` folder, and the folder `%APPDATA%\Cr24Media` with the settings.
 
 ### If the app says that it isn't connected
 
 - Check that the extension is there and switched on in the Chrome profile you are using.
-- Start `ChromeMedia.exe` once before you use the extension, then switch to another tab in Chrome to make it connect.
-- Check that `ChromeMediaRelay.exe` is still next to `ChromeMedia.exe`.
+- Start `Cr24Media.exe` once before you use the extension, then switch to another tab in Chrome to make it connect.
+- Check that `Cr24MediaRelay.exe` is still next to `Cr24Media.exe`.
 
 ## Use it
 
 | To do this | Click | Or press |
 |---|---|---|
-| Go to a tab | its row | `1` to `9`, `0` for the tenth |
+| Go to a tab | its row | `1` to `9`, `0` for the tenth, or `Enter` for the selected row |
 | Mute or unmute a video or tab | the loudspeaker | `M` for the selected row |
 | Play, pause, previous, next or like in a YouTube or YouTube Music tab, or shuffle in YouTube Music | the buttons that appear when you point at its row | |
 | Change the volume of a YouTube or YouTube Music tab | the slider that appears when you point at its row | |
@@ -86,11 +93,11 @@ Switch off **Start with Windows** in the app's settings, choose **Exit** next to
 | Open the full window | the strip | `Ctrl+Alt+Page Up` |
 | Move the window or strip | drag it | |
 | Change the width of the strip | drag its left or right end | |
-| Change the settings | the gear | |
-| Go from the settings back to the list | the gear again | `Esc` |
-| Change the text size, from 12 to 20 | the gear | `Ctrl` with `+`, `-` or `0` |
-
-The settings fill the window. Every change is applied and saved at once.
+| Hide the window and the strip | the `X` in the title bar | |
+| Open the settings | the gear | |
+| Go from the settings back to the list | the gear again | `Esc` or `Backspace` |
+| Change the text size | the gear | `Ctrl` with `+`, `-` or `0` |
+| Exit the app | **Exit** in the right-click menu of the triangle next to the clock | |
 
 On YouTube and YouTube Music the loudspeaker of a row mutes the video in its own player, as the loudspeaker on the page does. On other sites, which the extension can't read, it mutes the whole tab, like **Mute site** in the menu of a Chrome tab. It is crossed out if either kind of mute is on, and unmuting ends both. **Mute all** works in the same way for each tab.
 
@@ -107,6 +114,24 @@ The buttons press the page's own buttons, without bringing Chrome to the front. 
 The volume slider moves the page's own volume slider. Turning it up also ends the player's own mute, but a muted tab stays muted. A video muted on YouTube Music shows its volume as 0 until it is unmuted. Other sites have no slider, because Chrome lets extensions only mute them.
 
 Green means playing. Orange means that the whole tab is muted, in Chrome or with this app ("Muted site"). A grey triangle means that nothing can be heard for another reason, for example because the video is muted in YouTube's own player ("Muted in player"). Two grey bars mean that a YouTube video is paused, whether it is also muted or not. On other sites the app can't tell these cases apart and says "Quiet". The strip shows the same icons, each with the number of tabs, and leaves out those it doesn't need.
+
+## Settings
+
+The gear in the title bar opens the settings, which fill the window. Every change is applied and saved at once.
+
+| Setting | What it does | At first |
+|---|---|---|
+| Colours | Dark, light, or the same as Windows | Same as Windows |
+| Text size | From 12 to 20 | 16 |
+| Glass | How much of what is behind the window and the strip shines through | 45% |
+| Shortcut | The keys that open or collapse the window from any program: `Ctrl+Alt+Page Up`, `Ctrl+Shift+F10` or none | `Ctrl+Alt+Page Up` |
+| Keep short sounds | How long a tab stays in the list after a sound under 5 seconds, from 0 to 60 seconds | 10 seconds |
+| Start with Windows | Opens the app as the strip when you sign in | Off |
+| Always on top | Keeps the full window in front of other windows, as the strip always is | Off |
+| Keep space for the strip | Keeps other windows below the strip, see the next section | Off |
+| Collapse after going to a tab | Goes back to the strip once you have chosen a tab | Off |
+
+The version number in the top right corner opens this page.
 
 ## Keep other windows below the strip
 
@@ -148,9 +173,9 @@ Chrome tabs -> extension -> relay (started by Chrome) -> named pipe -> app
 
 The app writes to these places only:
 
-- `%APPDATA%\ChromeMedia`: its settings, and the small file that tells Chrome about the relay
+- `%APPDATA%\Cr24Media`: its settings, and the small file that tells Chrome about the relay
 - `%TEMP%\.net`: a few helper files that .NET unpacks when the downloaded app starts for the first time
-- `HKCU\Software\Google\Chrome\NativeMessagingHosts\chromemedia.relay`: where Chrome finds that file
+- `HKCU\Software\Google\Chrome\NativeMessagingHosts\cr24media.relay`: where Chrome finds that file
 - your Windows startup list, only if you change **Start with Windows**
 
 ### Building it yourself

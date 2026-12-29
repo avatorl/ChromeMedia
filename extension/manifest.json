@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Cr24 Media",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Lets the Cr24 Media app show and control your YouTube and YouTube Music tabs, and show any other tab that plays sound.",
   "minimum_chrome_version": "111",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAz8+X1HRCJqa9gMva4IhZpqdl2eisu8vHGNzVTft/7PsTliFW0SlBbiADSu4DZFtlqspamPj3Xr8Ktku5X88VE4jiVuPMRrK4T9vFNyLIy67Dquci/b0oL4BSEzZi9joPpxF+q+iRO9kBEkut+XtOwYz4CrlQ4W5rtK3eYvdcAWa+tf/i+B9rNeFKiofyhzX6OsF5Poue/pEyyZ5XVwLyFfQFEctakG/vZgzkcSduo6fQsdARKC/GW2/8r5CxYo2LFfrNAAl88qxk3HHyyPVcZslqHtvGQNSeIxa2zglPrSvPX3E6tqI5MnLUCeM++KilNtOz1FHSjr2bMAtm0Nsa+QIDAQAB",

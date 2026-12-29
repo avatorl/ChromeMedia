@@ -4,9 +4,9 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using ChromeMedia.Core;
+using Cr24Media.Core;
 
-namespace ChromeMedia;
+namespace Cr24Media;
 
 public sealed class Row(string key) : INotifyPropertyChanged
 {
@@ -20,25 +20,23 @@ public sealed class Row(string key) : INotifyPropertyChanged
     public string Status { get; private set; } = "";
     public string Spoken => $"{Title}, {Status}, {Detail}";
 
-    // The site's own icon, as in Chrome's tab, or nothing. It stands before the title.
+    // The site's own icon, as in Chrome's tab, which stands before the title, and the cover picture of a YouTube tab. Both
+    // are empty if there is none. The texts are what they were made from, to notice a new one.
     public ImageSource? Icon { get; private set; }
-    public Visibility SignVisibility => Icon == null ? Visibility.Visible : Visibility.Collapsed;
-    private string _iconText = "";
+    public Brush? Picture { get; private set; }
+    private string _iconText = "", _pictureText = "";
 
     // A sign for the kind of site, from Windows' own icon font: a music note for YouTube Music, a TV for YouTube and a
     // globe for everything else. It stands in for a missing icon and for a missing cover picture. The site's name comes from
     // the extension, without "www.".
-    public string SiteIcon => Tab.Tab.Site switch
+    public string Sign => Tab.Tab.Site switch
     {
         "music.youtube.com" => "\uEC4F",
         "youtube.com" or "m.youtube.com" => "\uE7F4",
         _ => "\uE774",
     };
-
-    // The cover picture of a YouTube tab, or nothing. The sign above shows in its place only while there is no picture.
-    public Brush? Picture { get; private set; }
-    public Visibility IconVisibility => Picture == null ? Visibility.Visible : Visibility.Collapsed;
-    private string _pictureText = "";
+    public Visibility SignForIcon => Icon == null ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility SignForPicture => Picture == null ? Visibility.Visible : Visibility.Collapsed;
 
     // For this long after the user moved the slider, it stays where they put it. Reports from Chrome arrive a little late
     // and would otherwise pull it back while it is being dragged.
@@ -69,17 +67,18 @@ public sealed class Row(string key) : INotifyPropertyChanged
     // The buttons for a YouTube player. A button the page doesn't have keeps its place but can't be seen, so that the others
     // don't move. Play and pause share a button, and so do like and unlike, and shuffle on and off.
     public bool HasControls => Tab.Tab.Controls != null;
+    public Visibility ShuffleVisibility => Shown(Tab.Tab.Controls?.Shuffled != null);
     public Visibility PreviousVisibility => Shown(Tab.Tab.Controls?.Previous == true);
     public Visibility NextVisibility => Shown(Tab.Tab.Controls?.Next == true);
     public Visibility LikeVisibility => Shown(Tab.Tab.Controls?.Liked != null);
-    private static Visibility Shown(bool there) => there ? Visibility.Visible : Visibility.Hidden;
-    public Visibility ShuffleVisibility => Shown(Tab.Tab.Controls?.Shuffled != null);
+
+    // Whether shuffle is on, the video is paused and the user likes it, and what the three buttons for that show and say.
     public bool Shuffled => Tab.Tab.Controls?.Shuffled == true;
     public string ShuffleTip => Shuffled ? "Shuffle is on. Click to switch it off" : "Shuffle";
     public bool Paused => Tab.Tab.Player == "paused";
-    public bool Liked => Tab.Tab.Controls?.Liked == true;
     public string PlayIcon => Paused ? "\uE768" : "\uE769";
     public string PlayTip => Paused ? "Play" : "Pause";
+    public bool Liked => Tab.Tab.Controls?.Liked == true;
     public string LikeTip => Liked ? "You like this. Click to remove your like" : "Like";
 
     // The key that goes to this tab ("1" to "9", then "0"), or nothing for later ones.
@@ -94,7 +93,7 @@ public sealed class Row(string key) : INotifyPropertyChanged
     public Brush Dot { get; private set; } = Brushes.Transparent;
     public Brush Ink { get; private set; } = Brushes.Transparent;
 
-    // A crossed-out loudspeaker or a loudspeaker, from Windows' own icon font.
+    // The row's loudspeaker, crossed out while the tab or video is muted, and what it says when the mouse is on it.
     public string MuteIcon => Tab.Silenced ? "\uE74F" : "\uE767";
     public string MuteTip => (Tab.Silenced, Tab.HasPlayer) switch
     {
@@ -136,6 +135,9 @@ public sealed class Row(string key) : INotifyPropertyChanged
         }.Where(part => part != ""));
         PropertyChanged?.Invoke(this, new(string.Empty));
     }
+
+    // Hides something without giving up its place.
+    private static Visibility Shown(bool there) => there ? Visibility.Visible : Visibility.Hidden;
 
     // Turns the text from the extension back into a picture. A damaged one counts as missing.
     private static BitmapImage? ReadPicture(string text)

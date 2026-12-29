@@ -1,5 +1,5 @@
 // Keeps a band at the top of a monitor free for the strip, the way the taskbar keeps its own space: maximized and new
-// windows then start below it. Claude Session Monitor and ChromeMedia contain the same file. If both strips are on one
+// windows then start below it. Claude Session Monitor and Cr24 Media contain the same file. If both strips are on one
 // monitor, only one of the apps reserves the band and both strips share it. Each app also works without the other.
 //
 // The apps find each other through a hidden window with a fixed title. Notes attached to that window say what each app wants
@@ -8,9 +8,9 @@
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
 using System.Windows.Threading;
-using ChromeMedia.Core;
+using Cr24Media.Core;
 
-namespace ChromeMedia;
+namespace Cr24Media;
 
 public sealed class StripBand : IDisposable
 {

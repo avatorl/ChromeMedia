@@ -4,14 +4,14 @@ using System.IO;
 using System.Security;
 using Microsoft.Win32;
 
-namespace ChromeMedia;
+namespace Cr24Media;
 
 public static class Autostart
 {
     // Added to the command in the list, so the app knows that Windows started it and opens as the small strip.
     public const string Argument = "--startup";
 
-    private const string EntryName = "ChromeMedia";
+    private const string EntryName = "Cr24Media";
     private const string ListKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     // Here Windows remembers which startup programs the user switched off in Task Manager.
     private const string SwitchedOffKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";

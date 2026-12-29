@@ -1,8 +1,8 @@
 <!-- The full window: a glass title bar, the live list or the settings, and a summary line at the bottom. -->
-<Window x:Class="ChromeMedia.MainWindow"
+<Window x:Class="Cr24Media.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="clr-namespace:ChromeMedia"
+        xmlns:local="clr-namespace:Cr24Media"
         Title="Cr24 Media" Width="760" Height="560" MinWidth="{DynamicResource LeastWidth}" MinHeight="260"
         WindowStyle="None" Background="Transparent" WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="{DynamicResource SizeBody}" Foreground="{DynamicResource Text}"
@@ -116,8 +116,8 @@
                 <!-- The same music note as in the strip. -->
                 <TextBlock Text="&#xEC4F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="{DynamicResource SizeTitle}" VerticalAlignment="Center" Margin="16,0,0,0" />
                 <TextBlock x:Name="Heading" Text="Cr24 Media" FontWeight="SemiBold" Margin="10,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                <!-- Pauses all YouTube videos, or plays them again. -->
-                <!-- The surrounding part keeps a click on the greyed-out button from counting as a click on the title bar. -->
+                <!-- Pauses all YouTube videos, or plays them again. The part around it keeps a click on the greyed-out button from
+                     counting as a click on the title bar. -->
                 <Border DockPanel.Dock="Left" Background="Transparent" WindowChrome.IsHitTestVisibleInChrome="True">
                     <Button x:Name="PauseAll" Style="{StaticResource BarButton}" Width="34" Visibility="Collapsed" ToolTipService.ShowOnDisabled="True" Click="PauseAllClicked" />
                 </Border>
@@ -129,7 +129,8 @@
             <!-- Bottom line: totals or a message. -->
             <TextBlock x:Name="Summary" DockPanel.Dock="Bottom" Margin="18,8,18,12" Foreground="{DynamicResource Muted}" FontSize="{DynamicResource SizeSmall}" TextWrapping="Wrap" />
             <Grid>
-                <!-- The settings: a page of their own in place of the list, until the gear is clicked again. Every change is applied and saved at once. -->
+                <!-- The settings: a page of their own in place of the list, until the gear is clicked again. Every change is applied
+                     and saved at once. -->
                 <ScrollViewer x:Name="SettingsPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" FocusVisualStyle="{x:Null}" AutomationProperties.Name="Settings">
                     <Border VerticalAlignment="Top" Padding="18,12,18,10">
                         <Grid>
@@ -180,8 +181,8 @@
                 </ScrollViewer>
                 <!-- The list. Hidden while the settings are open. -->
                 <Grid x:Name="Views">
-                    <!-- One row per tab; Row.cs supplies the values. While the list is empty, the text below it shows. -->
-                    <!-- All rows are laid out, also those scrolled out of sight ("IsVirtualizing" off). Otherwise such a row keeps its old
+                    <!-- One row per tab; Row.cs supplies the values. While the list is empty, the text below it shows.
+                         All rows are laid out, also those scrolled out of sight ("IsVirtualizing" off). Otherwise such a row keeps its old
                          width when the window gets narrower, and Windows makes all others as wide: their right end is cut off. -->
                     <ListBox x:Name="List" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Text}" Padding="6,4"
                              HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="False"
@@ -218,13 +219,15 @@
                                             MinWidth="28" Padding="6,3" Margin="0,0,12,0" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Number}" FontWeight="SemiBold" TextAlignment="Center" />
                                     </Border>
+                                    <!-- The status mark: a triangle, or two bars for a paused video. -->
                                     <Polygon Grid.RowSpan="2" Grid.Column="1" Points="0,0 0,13 12,6.5" Fill="{Binding Dot}" Visibility="{Binding TriangleVisibility}" HorizontalAlignment="Left" VerticalAlignment="Center" />
                                     <Path Grid.RowSpan="2" Grid.Column="1" Data="M1,0 H4.5 V13 H1 Z M7.5,0 H11 V13 H7.5 Z" Fill="{Binding Dot}" Visibility="{Binding PauseVisibility}" HorizontalAlignment="Left" VerticalAlignment="Center" />
-                                    <!-- The cover picture of a YouTube tab, otherwise an icon for the kind of site. All rows have the same place for it, so the titles line up. -->
+                                    <!-- The cover picture of a YouTube tab, otherwise a sign for the kind of site. All rows have the same place
+                                         for it, so the titles line up. -->
                                     <Border Grid.RowSpan="2" Grid.Column="2" Visibility="{DynamicResource PictureVisibility}" Width="{DynamicResource PictureWidth}" Height="{DynamicResource PictureHeight}" CornerRadius="4"
                                             Background="{DynamicResource Badge}" Margin="0,0,12,0" VerticalAlignment="Center">
                                         <Grid>
-                                            <TextBlock Text="{Binding SiteIcon}" Visibility="{Binding IconVisibility}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="{DynamicResource SizeTitle}"
+                                            <TextBlock Text="{Binding Sign}" Visibility="{Binding SignForPicture}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="{DynamicResource SizeTitle}"
                                                        Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             <Border CornerRadius="4" Background="{Binding Picture}" />
                                         </Grid>
@@ -234,7 +237,7 @@
                                     <DockPanel Grid.Column="3" VerticalAlignment="Top">
                                         <Grid Width="{DynamicResource IconSize}" Height="{DynamicResource IconSize}" Margin="0,0,8,0" VerticalAlignment="Center">
                                             <Image Source="{Binding Icon}" RenderOptions.BitmapScalingMode="HighQuality" />
-                                            <TextBlock Text="{Binding SiteIcon}" Visibility="{Binding SignVisibility}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="{DynamicResource SizeBody}"
+                                            <TextBlock Text="{Binding Sign}" Visibility="{Binding SignForIcon}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="{DynamicResource SizeBody}"
                                                        Foreground="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Grid>
                                         <TextBlock Text="{Binding Title}" FontSize="{DynamicResource SizeTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -307,6 +310,7 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    <!-- What an empty list says instead, such as that nothing is playing or that Chrome isn't connected. -->
                     <StackPanel x:Name="Empty" Margin="30" VerticalAlignment="Center">
                         <TextBlock x:Name="EmptyText" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                         <!-- Only there while the extension is missing. -->
