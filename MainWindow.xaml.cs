@@ -73,12 +73,23 @@ public partial class MainWindow : Window
         return IntPtr.Zero;
     }
 
-    // Closing the window only hides it; the app stays next to the clock until "Exit" is chosen there.
-    // This also runs when the app ends, so the last place is remembered then too.
+    // The window has no close button, but Windows can still ask it to close, with Alt+F4 or from the taskbar. That collapses it
+    // to the strip, like every other way; only "Exit" next to the clock ends the app.
+    // This also runs when the app ends, so the last place is remembered then too. The strip comes a moment later and not
+    // right here, because an app that is ending never gets to that and so doesn't show it once more.
     protected override void OnClosing(CancelEventArgs e)
     {
         e.Cancel = true;
         Conceal();
+        Dispatcher.BeginInvoke(App.Collapse);
+    }
+
+    // Says what the collapse button does: without the strip, only the icon next to the clock is left.
+    public void ShowCollapseTip()
+    {
+        bool hidden = Settings.Current.HideStrip;
+        CollapseButton.ToolTip = hidden ? "Hide the window (Esc). The icon next to the clock opens it again." : "Collapse to a strip (Esc)";
+        System.Windows.Automation.AutomationProperties.SetName(CollapseButton, hidden ? "Hide the window" : "Collapse to strip");
     }
 
     // Hides the window and remembers where it was.
@@ -325,7 +336,6 @@ public partial class MainWindow : Window
     private void MuteAllClicked(object sender, RoutedEventArgs e) => App.ToggleMuteAll();
     private void SettingsClicked(object sender, RoutedEventArgs e) => ToggleSettings();
     private void CollapseClicked(object sender, RoutedEventArgs e) => App.Collapse();
-    private void HideClicked(object sender, RoutedEventArgs e) => Conceal();
 
     // The choices of colours and shortcut. Each button carries the name of the setting's value in its Tag.
     private void ThemeChosen(object sender, RoutedEventArgs e) =>

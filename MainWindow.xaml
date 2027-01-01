@@ -110,8 +110,7 @@
             <DockPanel DockPanel.Dock="Top" Height="42">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,6,0">
                     <Button x:Name="Gear" Style="{StaticResource BarButton}" Content="&#xE713;" ToolTip="Settings" AutomationProperties.Name="Settings" Click="SettingsClicked" />
-                    <Button Style="{StaticResource BarButton}" Content="&#xE70E;" ToolTip="Collapse to a strip (Esc)" AutomationProperties.Name="Collapse to strip" Click="CollapseClicked" />
-                    <Button Style="{StaticResource BarButton}" Content="&#xE8BB;" ToolTip="Hide (the app stays next to the clock)" AutomationProperties.Name="Hide" Click="HideClicked" />
+                    <Button x:Name="CollapseButton" Style="{StaticResource BarButton}" Content="&#xE70E;" Click="CollapseClicked" />
                 </StackPanel>
                 <!-- The same music note as in the strip. -->
                 <TextBlock Text="&#xEC4F;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="{DynamicResource SizeTitle}" VerticalAlignment="Center" Margin="16,0,0,0" />

@@ -128,6 +128,7 @@ public partial class App : Application
         // Windows reports the shortcut to a window, so the full window must exist and pass it on, even while it is hidden.
         HwndSource.FromHwnd(new WindowInteropHelper(_window).EnsureHandle())!.AddHook(OnWindowMessage);
         CreateTray();
+        _window.ShowCollapseTip();
         Update();
         // At sign-in a full window would be in the way, so then the app opens as the strip.
         if (e.Args.Contains(Autostart.Argument)) Collapse();
@@ -198,7 +199,11 @@ public partial class App : Application
     {
         var menu = new Forms.ContextMenuStrip();
         menu.Items.Add("Show window", null, (_, _) => ShowWindow());
-        menu.Items.Add("Collapse to strip", null, (_, _) => Collapse());
+        var collapse = menu.Items.Add("Collapse to strip", null, (_, _) => Collapse());
+        // A tick stands before this one while the strip is hidden. There is nothing to collapse to then.
+        var hideStrip = new Forms.ToolStripMenuItem("Hide strip", null, (_, _) => Settings.Current.HideStrip = !Settings.Current.HideStrip);
+        menu.Items.Add(hideStrip);
+        menu.Opening += (_, _) => (hideStrip.Checked, collapse.Enabled) = (Settings.Current.HideStrip, !Settings.Current.HideStrip);
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add(new Forms.ToolStripMenuItem(VersionLabel) { Enabled = false });
         menu.Items.Add("Exit", null, (_, _) => Shutdown());
@@ -219,11 +224,22 @@ public partial class App : Application
         _window.FocusList();
     }
 
+    // The user switched "Hide strip" next to the clock: the strip and its band go at once, or come back. While the full window
+    // is open, the strip waits until that is collapsed, as always.
+    private void HideOrShowStrip()
+    {
+        _window!.ShowCollapseTip();
+        if (Settings.Current.HideStrip) _strip!.Hide();
+        else if (!_window.IsVisible) Collapse();
+        UpdateBand();
+    }
+
     // Shows the strip instead of the full window. Each returns to its own last place.
     public void Collapse()
     {
         if (_strip!.IsVisible) return;
-        _strip.ShowOnMonitorOf(_window!);
+        // While the user has the strip hidden, only the icon next to the clock stays.
+        if (!Settings.Current.HideStrip) _strip.ShowOnMonitorOf(_window!);
         _window!.Conceal();
     }
 
@@ -397,6 +413,9 @@ public partial class App : Application
             case nameof(Settings.Shortcut):
                 RegisterShortcut();
                 break;
+            case nameof(Settings.HideStrip):
+                HideOrShowStrip();
+                break;
             case nameof(Settings.AlwaysOnTop):
                 _window!.Topmost = Settings.Current.AlwaysOnTop;
                 break;
@@ -426,7 +445,7 @@ public partial class App : Application
     // view closes just before the other opens, and the band should not disappear in between.
     private void UpdateBand() => Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
     {
-        bool wanted = Settings.Current.KeepSpace && (_window!.IsVisible || _strip!.IsVisible);
+        bool wanted = Settings.Current is { KeepSpace: true, HideStrip: false } && (_window!.IsVisible || _strip!.IsVisible);
         _band!.Want(wanted && Settings.Current is { StripLeft: { } left, StripTop: { } top } ? (left, top) : null, Settings.Current.FontSize * 2);
     });
 

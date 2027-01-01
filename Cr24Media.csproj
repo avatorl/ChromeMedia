@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- app.manifest contains the version too. Change both. -->
-    <Version>1.17.0</Version>
+    <Version>1.18.1</Version>
     <!-- The name people see, also in Task Manager and in Windows' list of startup apps. -->
     <AssemblyTitle>Cr24 Media</AssemblyTitle>
     <Product>Cr24 Media</Product>

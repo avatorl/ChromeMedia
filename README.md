@@ -93,7 +93,7 @@ Switch off **Start with Windows** in the app's settings, choose **Exit** next to
 | Open the full window | the strip | `Ctrl+Alt+Page Up` |
 | Move the window or strip | drag it | |
 | Change the width of the strip | drag its left or right end | |
-| Hide the window and the strip | the `X` in the title bar | |
+| Hide the strip and free its space, or bring it back | **Hide strip** in the right-click menu of the triangle next to the clock | |
 | Open the settings | the gear | |
 | Go from the settings back to the list | the gear again | `Esc` or `Backspace` |
 | Change the text size | the gear | `Ctrl` with `+`, `-` or `0` |
@@ -135,9 +135,9 @@ The version number in the top right corner opens this page.
 
 ## Keep other windows below the strip
 
-Switch on **Keep space for the strip** in the settings. A band at the top of the strip's monitor is then reserved, so maximized and new windows start below the strip instead of behind it. The band stays while the full window is open, and goes when you close the window with `X` or exit the app.
+Switch on **Keep space for the strip** in the settings. A band at the top of the strip's monitor is then reserved, so maximized and new windows start below the strip instead of behind it. The band stays while the full window is open, and goes when you hide the strip or exit the app.
 
-If you also use [Claude Session Monitor](https://github.com/avatorl/ClaudeSessionMonitor) with this setting on the same monitor, both strips share one band. With or without it, the two strips never cover each other: one moves aside while there isn't enough room. Windows that reopen at a remembered place, or that you drag there, can still end up behind the strip.
+If you also use [Vital Signs Strip](https://github.com/avatorl/VitalSignsStrip) with this setting on the same monitor, both strips share one band. With or without it, the two strips never cover each other: one moves aside while there isn't enough room. Windows that reopen at a remembered place, or that you drag there, can still end up behind the strip.
 
 ## The button in Chrome
 
@@ -146,6 +146,11 @@ To see it, click the puzzle icon in Chrome's toolbar and pin **Cr24 Media**. Its
 ## The icon next to the clock
 
 The triangle is green with the number of playing tabs, orange if all sounding tabs are muted, and grey if nothing plays. If you don't see it, look behind the `^` arrow; you can drag it from there to the taskbar.
+
+Click it to open the window. Right-click it for the menu:
+
+- **Hide strip** takes the strip off the screen and gives its band back to other windows. A tick shows that it is on, also after a restart. Choose it again to bring the strip back. Meanwhile the window can still be opened, and collapsing it leaves only the triangle.
+- **Exit** ends the app. It is the only way to do so: the window has no close button, and `Alt+F4` only collapses it.
 
 ## Privacy
 
